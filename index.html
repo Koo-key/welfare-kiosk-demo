@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>주민센터 복지 안내</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;700&display=swap">
+<style>
+/* VOICE everyday and kind: a patient clerk talking to an older resident, big words, one thing at a time
+   IDEA the welfare counter at a 동 주민센터: a friendly staff character in a yellow vest, numbered counter signs, a printed slip
+   PICTURE the character on a cobalt field, mouth moving with each syllable; at the end a thermal-paper slip with a floor map and the counter number
+   COLOUR cobalt #1d4ed8 field, white panel, counter-sign yellow #ffd23f for numbers and choices; night keeps cobalt deeper
+   TYPE Do Hyeon (signage lettering) for titles and numbers + Noto Sans KR at 20px for reading
+   LAYOUT laptop: character field left 40%, conversation panel right; phone: character band on top, panel below */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f131d);--ink:light-dark(#121624,#eef1f8);--mute:light-dark(#4a5168,#a9b1c7);--soft:light-dark(#eef2ff,#1a2134);--line:light-dark(#c6d0ef,#2e3854);--blue:light-dark(#1d4ed8,#163aa6);--blueInk:light-dark(#1d4ed8,#9db6ff);--sun:#ffd23f;--sunInk:#2a2100}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Do Hyeon","Noto Sans KR",sans-serif;font-weight:400;letter-spacing:-.01em;line-height:1.1}
+button,input{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);height:100%}
+.stage{background:var(--blue);color:#fff;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:20px max(3vw,16px);position:relative;overflow:hidden}
+.org{font-size:17px;opacity:.9;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.char{display:grid;place-items:end center;min-height:0}
+.char svg{width:min(100%,380px);height:100%;max-height:440px}
+.bubble{background:#fff;color:#121624;border-radius:22px;padding:18px 22px;font-size:22px;line-height:1.45;position:relative;min-height:3.4em;box-shadow:0 2px 0 #0002}
+.bubble::before{content:"";position:absolute;left:50%;top:-14px;border:14px solid transparent;border-top:0;border-bottom-color:#fff;transform:translateX(-50%)}
+.bubble .who{display:block;font-size:15px;color:#1d4ed8;font-weight:700;margin-bottom:2px}
+.replay{margin-top:10px;background:none;border:2px solid #fff8;color:#fff;border-radius:999px;padding:6px 16px;font-size:17px;cursor:pointer;min-height:44px}
+.panel{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px max(3vw,16px);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.dots{display:flex;gap:8px}
+.dots i{width:30px;height:8px;border-radius:4px;background:var(--line)}
+.dots i.on{background:var(--blueInk)}
+.body{overflow:auto;padding:24px max(3vw,16px) 28px}
+h1{font-size:clamp(32px,4vw,46px);margin:0 0 12px;text-wrap:balance}
+h2{font-size:30px;margin:0 0 10px}
+.lead{color:var(--mute);margin:0 0 20px}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.opt{min-height:84px;text-align:left;padding:14px 18px;border:2px solid var(--line);background:var(--soft);border-radius:18px;cursor:pointer;display:grid;align-content:center}
+.opt b{font-size:24px;font-weight:700}
+.opt span{font-size:17px;color:var(--mute)}
+.opt:hover{border-color:var(--blueInk)}
+.opt[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:var(--sunInk)}
+.opt[aria-pressed=true] span{color:#4a3d00}
+.big{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:72px;padding:0 34px;border-radius:999px;border:0;background:var(--sun);color:var(--sunInk);font-family:"Do Hyeon",sans-serif;font-size:30px;cursor:pointer}
+.ghost{min-height:56px;padding:0 22px;border-radius:999px;border:2px solid var(--line);background:none;cursor:pointer;font-size:19px}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.talk{border-top:1px solid var(--line);padding:12px max(3vw,16px);display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--bg)}
+.mic{width:76px;height:76px;border-radius:50%;border:0;background:var(--blue);color:#fff;cursor:pointer;display:grid;place-items:center;flex:none}
+.mic.on{background:#e11d48;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 12px #e11d4833}}
+.talk form{flex:1;display:flex;gap:8px;min-width:240px}
+.talk input{flex:1;min-height:56px;font-size:19px;padding:0 16px;border-radius:14px;border:2px solid var(--line);background:var(--bg)}
+.heard{flex-basis:100%;font-size:17px;color:var(--mute);min-height:1.5em}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:8px 0 28px;padding:0;list-style:none}
+.steps li{background:var(--soft);border-radius:18px;padding:16px}
+.steps .num{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--sun);color:var(--sunInk);font-size:26px;margin-bottom:8px}
+.consent{border:2px solid var(--line);border-radius:18px;overflow:hidden;margin:0 0 20px}
+.consent div{display:grid;grid-template-columns:8em minmax(0,1fr);gap:12px;padding:12px 16px;border-top:1px solid var(--line)}
+.consent div:first-child{border-top:0}
+.consent dt{font-weight:700}.consent dd{margin:0}
+.note{font-size:16px;color:var(--mute)}
+.result{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,360px);gap:24px;align-items:start}
+.svc{border-top:1px solid var(--line);padding:14px 0}
+.svc b{font-size:22px}
+.badge{display:inline-grid;place-items:center;min-width:40px;height:40px;border-radius:50%;background:var(--sun);color:var(--sunInk);font-family:"Do Hyeon";font-size:24px;margin-right:8px;vertical-align:middle}
+.paper{filter:drop-shadow(0 6px 14px #0003)}
+.stats .bar{height:14px;background:var(--blueInk);border-radius:7px}
+.stats .r{display:grid;grid-template-columns:minmax(0,1fr) 3em;gap:8px;align-items:center;font-size:16px;margin:6px 0}
+.stats .r span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.adm section{margin:0 0 30px}
+.adm h2{margin-top:6px}
+.adm table{width:100%;border-collapse:collapse}
+.adm th{text-align:left;font-size:16px;color:var(--mute);font-weight:400;padding:4px}
+.adm td{padding:4px;vertical-align:middle}
+.adm input{width:100%;min-height:48px;font-size:17px;padding:0 10px;border:2px solid var(--line);border-radius:10px;background:var(--bg)}
+.adm input.n{width:4.5em;text-align:center}
+.adm .del{min-height:48px;padding:0 14px;border-radius:10px;border:2px solid var(--line);background:none;cursor:pointer;font-size:16px;white-space:nowrap}
+.adm .lab{display:grid;grid-template-columns:10em minmax(0,1fr);gap:10px;align-items:center;margin:8px 0}
+.adm .err{color:#e11d48;font-weight:700}
+.pin{max-width:320px}
+.pin input{width:100%;min-height:64px;font-size:28px;text-align:center;letter-spacing:.3em;border:2px solid var(--line);border-radius:14px;background:var(--bg);margin:6px 0 14px}
+@media(max-width:600px){.adm .lab{grid-template-columns:minmax(0,1fr);gap:2px}.adm table{font-size:15px}}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--mute);font-size:17px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#121624;color:#fff;padding:12px 20px;border-radius:12px;font-size:18px;display:none;z-index:9;max-width:90vw}
+#bob{animation:bob 3.2s ease-in-out infinite;transform-origin:150px 340px}
+.speaking #bob{animation:nod .9s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-5px)}}
+@keyframes nod{25%{transform:rotate(-1.5deg)}75%{transform:rotate(1.5deg)}}
+@media print{.stage,.top,.talk,.result>div:first-child,.toast{display:none!important}.app,.panel{display:block;height:auto}.body{overflow:visible;padding:0}.paper{filter:none}.rc{-webkit-mask:none;mask:none;max-width:80mm}@page{size:80mm auto;margin:3mm}}
+@media (prefers-reduced-motion:reduce){#bob,.speaking #bob,.mic.on{animation:none}}
+@media (max-width:900px){.result{grid-template-columns:minmax(0,1fr)}.paper{max-width:380px}}
+@media (max-width:760px){
+ .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:auto;min-height:100%}
+ .stage{grid-template-columns:120px minmax(0,1fr);grid-template-rows:auto auto;gap:10px 14px;padding:14px 16px}
+ .org{grid-column:1/-1}
+ .char svg{max-height:160px}
+ .bubble{font-size:19px;align-self:center}
+ .bubble::before{left:-12px;top:50%;border:12px solid transparent;border-left:0;border-right-color:#fff;transform:translateY(-50%)}
+ .body{overflow:visible}
+ .opts,.steps{grid-template-columns:minmax(0,1fr)}
+ .consent div{grid-template-columns:minmax(0,1fr);gap:2px}
+ .talk{position:sticky;bottom:0}
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+ <section class="stage" id="stage" aria-label="안내 캐릭터">
+  <div class="org"><span>○○동 행정복지센터</span><span>AI 복지 안내</span></div>
+  <div class="char">
+   <!-- 캐릭터 교체: 이 SVG를 보유 캐릭터로 바꾸세요. 입은 id="mouthOpen"(벌림 크기), id="mouthClosed"(다문 입), 눈은 id="eyes"를 유지하면 립싱크·깜빡임이 그대로 동작합니다. -->
+   <svg viewBox="0 0 300 360" role="img" aria-label="복지 도우미 캐릭터">
+    <ellipse cx="150" cy="350" rx="100" ry="10" fill="#0003"/>
+    <g id="bob">
+     <path d="M52 360C52 275 95 246 150 246s98 29 98 114Z" fill="#f4f6fb"/>
+     <path d="M70 360C72 290 98 262 126 254l24 46 24-46c28 8 54 36 56 106Z" fill="#ffd23f"/>
+     <path d="M126 254l24 46 24-46" fill="none" stroke="#e5b800" stroke-width="3"/>
+     <rect x="176" y="300" width="38" height="22" rx="5" fill="#fff" stroke="#e5b800" stroke-width="2"/>
+     <rect x="183" y="308" width="24" height="5" rx="2" fill="#1d4ed8"/>
+     <rect x="136" y="220" width="28" height="36" fill="#f0c39d"/>
+     <circle cx="60" cy="152" r="17" fill="#f6cdaa"/><circle cx="240" cy="152" r="17" fill="#f6cdaa"/>
+     <circle cx="150" cy="142" r="92" fill="#ffdcbf"/>
+     <path d="M58 142C54 72 98 42 150 42s98 30 92 100c-10-34-36-54-70-50-14-22-58-24-80 4-18 6-30 22-34 46Z" fill="#2b2233"/>
+     <path d="M100 58c20-12 50-14 70-4" stroke="#4a3d55" stroke-width="5" fill="none" stroke-linecap="round"/>
+     <path d="M98 122q16-9 32 0M170 122q16-9 32 0" stroke="#2b2233" stroke-width="5" fill="none" stroke-linecap="round"/>
+     <g id="eyes">
+      <ellipse cx="114" cy="150" rx="10" ry="13" fill="#2b2233"/><ellipse cx="186" cy="150" rx="10" ry="13" fill="#2b2233"/>
+      <circle cx="117" cy="145" r="3.5" fill="#fff"/><circle cx="189" cy="145" r="3.5" fill="#fff"/>
+     </g>
+     <ellipse cx="92" cy="182" rx="15" ry="9" fill="#ff8f8f" opacity=".5"/><ellipse cx="208" cy="182" rx="15" ry="9" fill="#ff8f8f" opacity=".5"/>
+     <g transform="translate(150 196)">
+      <g id="mouthOpen" opacity="0"><ellipse id="mo" rx="16" ry="8" fill="#6e1f33"/><ellipse id="tg" cx="0" cy="5" rx="9" ry="3" fill="#ff8a9b"/></g>
+      <path id="mouthClosed" d="M-17-3Q0 12 17-3" stroke="#6e1f33" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+     </g>
+    </g>
+   </svg>
+  </div>
+  <div>
+   <div class="bubble" aria-live="polite"><span class="who">복지 도우미</span><span id="say">안녕하세요! 받을 수 있는 복지 서비스를 쉽게 찾아 드릴게요.</span></div>
+   <button class="replay" id="replay" type="button">다시 듣기</button>
+  </div>
+ </section>
+ <main class="panel">
+  <div class="top"><b id="crumb">처음 화면</b><div class="dots" id="dots" aria-hidden="true"></div></div>
+  <div class="body" id="body"></div>
+  <div class="talk" id="talk" hidden>
+   <button class="mic" id="mic" type="button" aria-label="말로 대답하기"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+   <form id="typeForm"><input id="typed" autocomplete="off" placeholder="말 대신 글로 적어도 돼요"><button class="ghost" type="submit">보내기</button></form>
+   <div class="heard" id="heard"></div>
+  </div>
+ </main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* ---------- 직원 설정: 창구·담당이 바뀌면 화면의 "직원 설정"에서 고칩니다 (이 기기에 저장) ---------- */
+const DEF={org:'○○동 행정복지센터',phone:'보건복지상담센터 129',pin:'1234',aiUrl:'',
+ wins:[{n:1,name:'복지 상담',job:'기초생활보장, 긴급복지, 의료비 상담'},{n:2,name:'어르신·장애인',job:'기초연금, 돌봄, 장애인 지원'},{n:3,name:'아이·출산',job:'부모급여, 아동수당, 출산 지원'},{n:4,name:'일자리·청년',job:'노인일자리, 취업 지원, 청년 월세'},{n:5,name:'바우처·감면',job:'에너지바우처, 문화누리카드, 각종 감면'},{n:6,name:'복지플래너 1',job:'햇살마을 1단지, 주택가 1~5통 담당'},{n:7,name:'복지플래너 2',job:'햇살마을 2단지, 푸른숲아파트, 주택가 6~10통 담당'}],
+ svcWin:{},
+ apts:[{apt:'햇살마을 1단지',dongs:'101동, 102동, 103동, 104동, 105동',w:6},{apt:'햇살마을 2단지',dongs:'201동, 202동, 203동',w:7},{apt:'푸른숲아파트',dongs:'1동, 2동, 3동, 4동',w:7},{apt:'아파트가 아니에요 (주택·빌라)',dongs:'1~5통',w:6},{apt:'아파트가 아니에요 (주택·빌라)',dongs:'6~10통',w:7}]};
+const clone=o=>JSON.parse(JSON.stringify(o));
+let CFG=clone(DEF);
+try{const c=JSON.parse(localStorage.getItem('wk-cfg')||'null');if(c)CFG=Object.assign(clone(DEF),c)}catch(e){}
+const winName=n=>(CFG.wins.find(w=>+w.n===+n)||{name:''}).name;
+
+/* 질문: 버튼으로 고르거나 말로 답함. k = 음성 인식용 핵심어 */
+const Q=[
+ {id:'need',t:'어떤 도움이 필요하세요?',s:'어떤 도움이 필요하세요? 말씀하시거나 아래에서 골라 주세요.',o:[
+  {v:'money',l:'생활비',d:'먹고 사는 돈이 부족해요',k:['생활비','생계','돈','쌀','먹고','공과금','전기','가스'],a:'생활비가 걱정이시군요.'},
+  {v:'medical',l:'병원비',d:'치료비, 약값이 부담돼요',k:['병원','아파','약','수술','치료','입원','의료'],a:'병원비가 부담되시는군요.'},
+  {v:'care',l:'돌봄',d:'혼자 지내기 힘들어요',k:['돌봄','돌봐','간병','도와줄','혼자 지내','밥 해','외로'],a:'돌봐 줄 사람이 필요하시군요.'},
+  {v:'house',l:'집·월세',d:'집세나 주거가 어려워요',k:['월세','전세','집','방','이사','주거','보증금'],a:'집 문제로 오셨군요.'},
+  {v:'child',l:'아이·출산',d:'임신, 아기, 자녀 양육',k:['아기','아이','임신','출산','애기','육아','어린이집'],a:'아이 일로 오셨군요.'},
+  {v:'job',l:'일자리',d:'일을 하고 싶어요',k:['일자리','취업','직장','일하','일을','돈 벌','알바'],a:'일자리를 찾으시는군요.'},
+  {v:'any',l:'잘 모르겠어요',d:'받을 수 있는 걸 다 알려 주세요',k:['모르','다 알려','아무거나','전부'],a:'괜찮아요. 받을 수 있는 걸 함께 찾아볼게요.'}]},
+ {id:'age',t:'연세가 어떻게 되세요?',s:'실례지만 연세가 어떻게 되세요?',o:[
+  {v:'y',l:'19~34세',d:'청년',k:['청년','스무','스물','서른','이십','20대'],a:'청년이시군요.'},
+  {v:'a',l:'35~64세',d:'중장년',k:['마흔','쉰','사십','오십','40대','50대','중년'],a:'알겠습니다.'},
+  {v:'s',l:'65세 이상',d:'어르신',k:['일흔','여든','아흔','칠십','팔십','구십','노인','어르신','할머니','할아버지','70대','80대','90대'],a:'어르신이시군요.'}]},
+ {id:'house',t:'지금 누구와 함께 사세요?',s:'지금 누구와 함께 사세요?',o:[
+  {v:'alone',l:'혼자 살아요',d:'1인 가구',k:['혼자','홀로','독거'],a:'혼자 지내시는군요.'},
+  {v:'couple',l:'배우자와 둘이',d:'부부 가구',k:['남편','아내','배우자','영감','할멈','부부','둘이','마누라'],a:'두 분이 함께 사시는군요.'},
+  {v:'family',l:'자녀·가족과',d:'자녀, 부모님 등',k:['자식','아들','딸','자녀','가족','부모','손주'],a:'가족과 함께 사시는군요.'},
+  {v:'other',l:'그 밖에',d:'친척, 지인 등',k:['친척','지인','친구','기타','그 밖'],a:'알겠습니다.'}]},
+ {id:'inc',t:'살림 형편은 어떠세요?',s:'살림 형편은 어떠세요? 잘 모르시면 모르겠어요를 누르셔도 돼요.',o:[
+  {v:'r',l:'기초생활수급자예요',d:'이미 급여를 받고 있어요',k:['수급'],a:'수급자이시군요.'},
+  {v:'n',l:'차상위예요',d:'차상위 확인을 받았어요',k:['차상위'],a:'차상위 가구시군요.'},
+  {v:'h',l:'형편이 어려워요',d:'수입이 적거나 없어요',k:['어려','힘들','없어','부족','적어','빠듯'],a:'형편이 어려우시군요.'},
+  {v:'m',l:'보통이에요',d:'생활은 꾸려 가요',k:['보통','괜찮','넉넉','그럭저럭'],a:'알겠습니다.'},
+  {v:'u',l:'모르겠어요',d:'담당자와 확인할게요',k:['모르','몰라'],a:'괜찮아요. 창구에서 함께 확인하면 돼요.'}]},
+ {id:'extra',multi:1,t:'해당하는 것을 모두 골라 주세요',s:'해당하는 것이 있으면 모두 고르고 다음을 눌러 주세요. 없으면 해당 없어요를 눌러 주세요.',o:[
+  {v:'dis',l:'장애가 있어요',d:'본인 또는 가족',k:['장애']},
+  {v:'preg',l:'임신 중이에요',d:'본인 또는 배우자',k:['임신','임산부']},
+  {v:'baby',l:'어린 자녀가 있어요',d:'만 8세 미만',k:['아기','애기','갓난','아이','신생아','자녀']},
+  {v:'none',l:'해당 없어요',d:'',k:['없어','없습니다','아니','해당 없']}]}
+];
+
+/* 서비스: 실제 제도 이름 기반 예시. 조건은 단순화했으며 실제 자격은 담당자가 확인 */
+const SV=[
+ {id:'basic',w:1,n:'기초생활보장 (생계·의료·주거·교육급여)',d:'소득과 재산이 기준보다 적은 가구의 생활비, 병원비, 집세, 교육비를 지원해요.',b:'신분증, 통장 사본, 임대차계약서(세입자)',f:p=>(low(p)?2:0)+(p.inc==='r'?-2:0)+(['money','medical','house','any'].includes(p.need)?2:0)},
+ {id:'urgent',w:1,n:'긴급복지지원',d:'갑자기 일을 잃거나 큰 병이 생겨 살기 어려울 때 생계비·의료비를 먼저 지원해요.',b:'신분증, 위기 사유를 알 수 있는 서류(있으면)',f:p=>(['money','medical'].includes(p.need)?2:0)+(low(p)?1:0)},
+ {id:'catas',w:1,n:'재난적의료비 지원',d:'소득에 비해 너무 큰 병원비가 나왔을 때 일부를 돌려받을 수 있어요. 국민건강보험공단과 연계해요.',b:'신분증, 진료비 영수증, 통장 사본',f:p=>(p.need==='medical'?3:0)+(p.inc==='m'?-1:0)},
+ {id:'pension',w:2,n:'기초연금',d:'만 65세 이상 어르신 중 소득이 적은 분께 매달 연금을 드려요.',b:'신분증, 통장 사본',f:p=>p.age==='s'?(p.inc==='m'?2:4):0},
+ {id:'care',w:2,n:'노인맞춤돌봄서비스',d:'혼자 지내기 힘든 어르신께 안부 확인, 생활 도움, 외출 동행 등을 해 드려요.',b:'신분증',f:p=>p.age==='s'?((p.house==='alone'?2:0)+(p.need==='care'?2:0)+(low(p)||p.inc==='r'?1:0)):0},
+ {id:'dispen',w:2,n:'장애인연금·장애수당',d:'장애가 있어 소득이 적은 분께 매달 연금이나 수당을 드려요.',b:'신분증, 장애인 등록 확인, 통장 사본',f:p=>p.x.has('dis')?3+(low(p)||p.inc==='r'?1:0):0},
+ {id:'disact',w:2,n:'장애인활동지원',d:'활동지원사가 집으로 와서 씻기, 식사, 외출 등을 도와 드려요.',b:'신분증, 장애인 등록 확인',f:p=>p.x.has('dis')?(p.need==='care'?4:2):0},
+ {id:'parent',w:3,n:'부모급여·아동수당',d:'아기를 키우는 가정에 매달 양육비를 지원해요.',b:'신분증, 통장 사본',f:p=>(p.x.has('baby')?3:0)+(p.need==='child'?1:0)},
+ {id:'first',w:3,n:'첫만남이용권',d:'아기가 태어나면 출산·육아에 쓸 수 있는 바우처를 드려요.',b:'신분증, 출생신고 후 신청',f:p=>(p.x.has('preg')?3:0)+(p.need==='child'&&p.x.has('baby')?1:0)},
+ {id:'seniorjob',w:4,n:'노인일자리 및 사회활동 지원',d:'어르신께 동네 공익활동, 돌봄 일자리 등을 연결해 드려요.',b:'신분증',f:p=>p.age==='s'?(p.need==='job'?4:1):0},
+ {id:'kuk',w:4,n:'국민취업지원제도',d:'일자리를 찾는 분께 취업 상담, 직업훈련, 구직 기간 지원금을 드려요. 고용센터와 연계해요.',b:'신분증',f:p=>p.age!=='s'&&p.need==='job'?4:0},
+ {id:'youth',w:4,n:'청년월세 지원',d:'부모님과 따로 사는 무주택 청년에게 월세 일부를 지원해요.',b:'신분증, 임대차계약서, 월세 이체 내역',f:p=>p.age==='y'?((p.need==='house'?3:0)+(p.house==='alone'?1:0)):0},
+ {id:'energy',w:5,n:'에너지바우처',d:'수급 가구 중 어르신·장애인·영유아 등이 있으면 전기, 가스, 난방비를 지원해요.',b:'신분증',f:p=>(p.inc==='r'||p.inc==='n')&&(p.age==='s'||p.x.has('dis')||p.x.has('baby')||p.x.has('preg'))?3:0},
+ {id:'culture',w:5,n:'문화누리카드',d:'수급·차상위 가구에 문화, 여행, 체육에 쓸 수 있는 카드를 드려요.',b:'신분증',f:p=>(p.inc==='r'||p.inc==='n')?3:0}
+];
+const low=p=>['n','h','u'].includes(p.inc);
+SV.forEach(s=>s.w0=s.w);
+function applyCfg(){SV.forEach(s=>s.w=+(CFG.svcWin[s.id]??s.w0))}
+applyCfg();
+
+/* ---------- 개인 식별 정보 지우기: 화면 표시와 AI 전송 전에 항상 거침 ---------- */
+const KW=new Set(['차상위','수급자','수급','노인','청년','어르신','장애인','임산부','혼자','배우자','자녀','가족']);
+Q.forEach(q=>q.o.forEach(o=>o.k.forEach(k=>KW.add(k))));
+const SUR='김이박최정강조윤장임한오서신권황안송류전홍고문양손배백허유남심노하곽성차주우구민진나지엄채원천방공현함변염여추도석선설마길연위표명기반왕금옥육인맹제탁국어은편용예봉경사부';
+function scrub(t){
+ const o=t;
+ t=t.replace(/\d{6}\s*-?\s*[1-8]\d{6}/g,'(주민번호 지움)')
+  .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g,'(이메일 지움)')
+  .replace(/0\d{1,2}[\s.-]?\d{3,4}[\s.-]?\d{4}/g,'(전화번호 지움)')
+  .replace(/[가-힣0-9]+(로|길)\s*\d+(-\d+)?(번길)?/g,'(주소 지움)')
+  .replace(/\d+\s*동\s*\d+\s*호/g,'(주소 지움)')
+  .replace(/\d+\s*호(실)?(?![가-힣])/g,'(주소 지움)')
+  .replace(/[가-힣]+동\s*\d+(-\d+)?\s*번지/g,'(주소 지움)')
+  .replace(/\d[\d\s-]{6,}\d/g,'(번호 지움)')
+  .replace(/(공|영|일|이|삼|사|오|육|륙|칠|팔|구)([\s-]?(공|영|일|이|삼|사|오|육|륙|칠|팔|구)){7,}/g,'(번호 지움)')
+  .replace(/(이름은|이름이|성함은|성함이|이름|성함)\s*[가-힣]{2,4}/g,'$1 (이름 지움)')
+  .replace(/(저는|나는|난|제가|본인은|저|나)\s+([가-힣]{2,4}?)(입니다|이에요|예요|이라고|라고|이고|인데)/g,(m,a,n,c)=>SUR.includes(n[0])&&n.length>=2&&![...KW].some(k=>n.includes(k)||k.includes(n))?`${a} (이름 지움)${c}`:m);
+ return{text:t,hit:t!==o};
+}
+
+/* ---------- AI 연결부: 공공기관 AI 등 다른 AI로 바꿀 때는 이 함수만 고치면 됩니다 ----------
+   입력: 프롬프트 글. 출력: {"index":[번호...]} 형태의 객체, 실패하면 null.
+   직원 설정의 "AI 연결 주소"를 넣으면 그 주소로 {prompt}를 POST 하고 같은 형태의 JSON을 받습니다. */
+async function askAI(prompt){
+ if(CFG.aiUrl){try{const r=await fetch(CFG.aiUrl,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt})});return await r.json()}catch(e){return null}}
+ if(sample){try{return await sample.json(prompt,{modelTier:'quick'})}catch(e){return null}}
+ return null;
+}
+const aiReady=()=>!!(CFG.aiUrl||sample);
+
+const S={step:'home',qi:0,ans:{},x:new Set(),lastSay:'',services:[]};
+let tts=null,dict=null,sample=null,dl=null,busy=false;
+const inClaude=!!(window.claude&&window.claude.use);
+function micDenied(){mic.classList.remove('on');mic.hidden=true;toast('마이크를 쓸 수 없어요. 버튼이나 글로 답해 주세요.')}
+
+/* ---------- 립싱크: 말하는 음절의 모음에 따라 입을 벌림 ---------- */
+const VO=[1,.8,1,.8,.8,.7,.8,.7,.6,.9,.8,.6,.6,.45,.7,.7,.45,.45,.3,.35,.3];
+const RND=[0,0,0,0,0,0,0,0,1,.5,.5,1,1,1,.5,.5,1,1,0,0,0];
+const mo=$('#mo'),tg=$('#tg'),mOpen=$('#mouthOpen'),mClosed=$('#mouthClosed'),eyes=$('#eyes'),stage=$('#stage');
+let talkText='',talkStart=0,talking=false,curOpen=0,msPer=165;
+function shapeAt(t){
+ const i=Math.floor(t/msPer),ch=talkText[i];
+ if(ch===undefined)return talking?[.35+.25*Math.abs(Math.sin(t/120)),0]:[0,0];
+ const c=ch.charCodeAt(0),f=(t%msPer)/msPer,env=Math.sin(Math.PI*f);
+ if(c>=0xAC00&&c<=0xD7A3){const j=Math.floor(((c-0xAC00)%588)/28);return[VO[j]*(.35+.65*env),RND[j]]}
+ if(/[0-9A-Za-z]/.test(ch))return[.5*env,0];
+ return[0,0];
+}
+function frame(now){
+ let target=0,round=0;
+ if(talking){[target,round]=shapeAt(now-talkStart)}
+ curOpen+=(target-curOpen)*.45;
+ const v=curOpen;
+ mOpen.setAttribute('opacity',v>.06?1:0);mClosed.setAttribute('opacity',v>.06?0:1);
+ mo.setAttribute('ry',(3+v*15).toFixed(1));mo.setAttribute('rx',(17-round*6).toFixed(1));
+ tg.setAttribute('cy',(2+v*9).toFixed(1));
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+function blink(){eyes.setAttribute('transform','translate(0 150) scale(1 .12) translate(0 -150)');setTimeout(()=>eyes.removeAttribute('transform'),130);setTimeout(blink,2500+Math.random()*3000)}
+setTimeout(blink,2000);
+function startTalk(text){talkText=text;talkStart=performance.now();talking=true;stage.classList.add('speaking')}
+function endTalk(){talking=false;stage.classList.remove('speaking')}
+
+/* 말하기: Claude 음성(tts) → 브라우저 음성 → 소리 없이 입만 움직임 */
+async function say(text){
+ S.lastSay=text;$('#say').textContent=text;
+ const id=Symbol();say.cur=id;
+ if(tts){
+  try{tts.stop()}catch(e){}
+  startTalk(text);
+  try{await tts.speak(text,{rate:.92})}catch(e){}
+  if(say.cur===id)endTalk();return;
+ }
+ const ss=window.speechSynthesis;
+ const kv=ss?ss.getVoices().filter(v=>/^ko/i.test(v.lang)).sort((a,b)=>/Natural|Online|Google/.test(b.name)-/Natural|Online|Google/.test(a.name)):[];
+ const allV=ss?ss.getVoices():[];
+ if(ss&&(kv.length||!allV.length)){
+  ss.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ko-KR';if(kv[0])u.voice=kv[0];u.rate=.95;
+  u.onstart=()=>startTalk(text);
+  u.onboundary=e=>{talkStart=performance.now()-e.charIndex*msPer};
+  u.onend=u.onerror=()=>{if(say.cur===id)endTalk()};
+  try{ss.speak(u)}catch(e){}return;
+ }
+ startTalk(text);setTimeout(()=>{if(say.cur===id)endTalk()},text.length*msPer+200);
+}
+$('#replay').onclick=()=>say(S.lastSay);
+function stopVoice(){say.cur=null;try{tts&&tts.stop()}catch(e){}try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}endTalk()}
+
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',3200)}
+
+/* ---------- 화면 ---------- */
+const body=$('#body');
+function dots(n){$('#dots').innerHTML=Q.map((_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}
+function setStep(step,crumb){S.step=step;$('#crumb').textContent=crumb;$('#talk').hidden=step!=='q';body.scrollTop=0;idle()}
+
+function home(){
+ stopVoice();S.qi=0;S.ans={};S.x=new Set();S.services=[];
+ setStep('home','처음 화면');dots(0);
+ $('.org span').textContent=CFG.org;$('#say').textContent='안녕하세요! 받을 수 있는 복지 서비스를 쉽게 찾아 드릴게요.';S.lastSay=$('#say').textContent;
+ const st=stats(),rows=[...SV.map(s=>[s.n,st[s.id]||0]),['담당 복지플래너 안내',st.planner||0]].sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...rows.map(r=>r[1]));
+ body.innerHTML=`<h1>받을 수 있는 복지 서비스, 말로 물어보세요</h1>
+ <p class="lead">질문 다섯 개에 답하시면 맞는 서비스를 찾아서, 가실 창구를 그림으로 뽑아 드려요.</p>
+ <ol class="steps"><li><span class="num">1</span>개인정보 이용에 동의해요</li><li><span class="num">2</span>도우미의 질문에 말이나 버튼으로 답해요</li><li><span class="num">3</span>창구 번호와 약도가 담긴 안내지를 받아요</li></ol>
+ <button class="big" id="go" type="button">시작하기</button>
+ <p class="note" style="margin-top:22px">센터 이름, 창구 배치, 단지 이름, 서비스 조건은 데모용 예시입니다. 대화 내용은 저장하지 않습니다.</p>
+ <details class="stats"><summary>관리자용 익명 통계 (이 기기에서 안내한 횟수)</summary>
+ ${rows.map(r=>`<div class="r"><span>${esc(r[0])}<div class="bar" style="width:${r[1]/mx*100}%"></div></span><span>${r[1]}회</span></div>`).join('')}
+ <button class="ghost" id="clr" type="button">통계 지우기</button></details>
+ <button class="ghost" id="adm" type="button" style="margin-top:8px">직원 설정</button>`;
+ $('#adm').onclick=pinScreen;
+ $('#go').onclick=consent;
+ $('#clr').onclick=()=>{try{localStorage.removeItem('wk-stats')}catch(e){}home()};
+}
+
+function consent(){
+ setStep('consent','시작 전 확인');
+ body.innerHTML=`<h1>시작하기 전에 확인해 주세요</h1>
+ <dl class="consent">
+  <div><dt>묻지 않아요</dt><dd>이름, 전화번호, 주민등록번호, 주소는 묻지 않아요. 말씀하셔도 자동으로 지우고 AI에 보내지 않아요.</dd></div>
+  <div><dt>여쭤봐요</dt><dd>나이대, 함께 사는 사람, 살림 형편, 장애·임신·자녀 여부. 서비스 찾기에만 써요.</dd></div>
+  <div><dt>남기지 않아요</dt><dd>안내가 끝나거나 2분 동안 쓰지 않으면 바로 지워요.</dd></div>
+  ${!inClaude&&(window.SpeechRecognition||window.webkitSpeechRecognition)?'<div><dt>말로 답할 때</dt><dd>목소리는 브라우저의 음성 인식(구글)을 거쳐 글자로 바뀌어요. 원하지 않으시면 버튼으로 답해 주세요.</dd></div>':''}
+ </dl>
+ <div class="row"><button class="big" id="yes" type="button">동의하고 시작</button><button class="ghost" id="no" type="button">질문 없이 창구 안내만 볼게요</button></div>`;
+ say('이름이나 전화번호는 묻지 않아요. 나이와 형편 몇 가지만 여쭤보고, 끝나면 바로 지워요. 괜찮으시면 동의하고 시작을 눌러 주세요.');
+ $('#yes').onclick=()=>ask(0);
+ $('#no').onclick=general;
+}
+
+function ask(i,pre=''){
+ S.qi=i;const q=Q[i];setStep('q',`질문 ${i+1} / ${Q.length}`);dots(i+1);
+ const sel=v=>q.multi?S.x.has(v):S.ans[q.id]===v;
+ body.innerHTML=`<h1>${esc(q.t)}</h1><p class="lead">${q.multi?'여러 개 고를 수 있어요.':'말씀하시거나 버튼을 눌러 주세요.'}</p>
+ <div class="opts">${q.o.map((o,k)=>`<button class="opt" type="button" data-k="${k}" aria-pressed="${sel(o.v)}"><b>${esc(o.l)}</b>${o.d?`<span>${esc(o.d)}</span>`:''}</button>`).join('')}</div>
+ <div class="row" style="margin-top:22px">${i>0?'<button class="ghost" id="back" type="button">이전 질문</button>':''}${q.multi?'<button class="big" id="next" type="button">다음</button>':''}<button class="ghost" id="quit" type="button">그만하기</button></div>`;
+ body.querySelectorAll('.opt').forEach(b=>b.onclick=()=>pick([+b.dataset.k],true));
+ if(i>0)$('#back').onclick=()=>ask(i-1);
+ if(q.multi)$('#next').onclick=finish;
+ $('#quit').onclick=home;
+ $('#heard').textContent='';
+ say((pre?pre+' ':'')+q.s);
+}
+
+function pick(ks,fromTap){
+ const q=Q[S.qi];
+ if(q.multi){
+  for(const k of ks){const v=q.o[k].v;
+   if(v==='none'){S.x.clear();if(!fromTap||true){finish();return}}
+   else{S.x.has(v)&&fromTap?S.x.delete(v):S.x.add(v)}}
+  body.querySelectorAll('.opt').forEach(b=>b.setAttribute('aria-pressed',S.x.has(q.o[+b.dataset.k].v)));
+  if(!fromTap&&S.x.size)finish();
+  return;
+ }
+ const o=q.o[ks[0]];S.ans[q.id]=o.v;
+ body.querySelectorAll('.opt').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.k===ks[0]));
+ setTimeout(()=>S.qi+1<Q.length?ask(S.qi+1,o.a):finish(),250);
+}
+
+/* 말·글 답변 해석: 핵심어 → 숫자(나이) → AI */
+async function understand(text){
+ if(busy||S.step!=='q')return;
+ text=text.trim();if(!text)return;
+ const sc=scrub(text);text=sc.text;
+ const q=Q[S.qi];$('#heard').textContent='들은 말: '+text+(sc.hit?'  · 개인 정보로 보이는 부분은 지웠어요.':'');
+ let ks=[];
+ if(q.id==='age'){const m=text.match(/\d+/);if(m){const n=+m[0];ks=[n>=65?2:n>=35?1:0]}}
+ if(!ks.length)q.o.forEach((o,k)=>{if(o.k.some(w=>text.includes(w)))ks.push(k)});
+ if(!q.multi&&ks.length>1)ks=[ks[0]];
+ if(!ks.length&&aiReady()){
+  busy=true;$('#say').textContent='잠깐만요, 생각하고 있어요…';startTalk('');
+  {
+   const r=await askAI(`주민센터 복지 안내 키오스크입니다. 어르신이 말로 답했습니다.
+질문: ${q.t}
+선택지:
+${q.o.map((o,k)=>`${k}) ${o.l} - ${o.d}`).join('\n')}
+답변: "${text}"
+답변에 가장 맞는 선택지 번호를 고르세요.${q.multi?' 여러 개면 모두 고르세요.':''} 맞는 게 없으면 빈 배열.
+JSON으로만 답하세요: {"index":[번호...]}`);
+   ks=(r&&Array.isArray(r.index)?r.index:[]).map(Number).filter(k=>k>=0&&k<q.o.length);
+   if(!q.multi)ks=ks.slice(0,1);
+  }
+  busy=false;endTalk();
+ }
+ if(ks.length)pick(ks,false);
+ else say('죄송해요, 잘 못 알아들었어요. 아래 버튼에서 골라 주시겠어요?');
+}
+$('#typeForm').onsubmit=e=>{e.preventDefault();const v=$('#typed').value;$('#typed').value='';understand(v)};
+
+/* 음성 입력 */
+const mic=$('#mic');let heardBuf='',finT=null;
+mic.onclick=()=>{
+ if(!dict)return;
+ if(mic.classList.contains('on')){dict.stop().catch(()=>{});return}
+ stopVoice();heardBuf='';$('#heard').textContent='듣고 있어요… 말씀이 끝나면 버튼을 다시 눌러도 돼요.';
+ dict.start().catch(e=>{mic.classList.remove('on');if(e&&e.code==='not_granted')micDenied()});
+};
+
+function finish(){
+ const p={need:S.ans.need,age:S.ans.age,house:S.ans.house,inc:S.ans.inc,x:S.x};
+ let list=SV.map(s=>({s,sc:s.f(p)})).filter(r=>r.sc>=3).sort((a,b)=>b.sc-a.sc||a.s.w-b.s.w).slice(0,4).map(r=>r.s);
+ S.ans={};S.x=new Set();
+ if(!list.length){aptStep(true);return}
+ S.services=list;
+ const st=stats();list.forEach(s=>st[s.id]=(st[s.id]||0)+1);try{localStorage.setItem('wk-stats',JSON.stringify(st))}catch(e){}
+ const wins=[...new Set(list.map(s=>s.w))];
+ S.ans={};S.x=new Set();
+ result(list,wins,`안내지를 준비했어요. ${wins[0]}번 창구로 가세요.${wins.length>1?' 다른 창구도 안내지에 적어 두었어요.':''} 아래 버튼을 눌러 안내지를 받아 가세요.`,'안내 결과');
+}
+function general(){
+ const ws=[...CFG.wins].sort((a,b)=>a.n-b.n),f=ws[0]||{n:1,name:''};
+ const list=ws.map(w=>({id:'w'+w.n,w:+w.n,n:`${w.n}번 ${w.name}`,d:w.job,b:'신분증'}));
+ result(list,[+f.n],'괜찮아요. 창구 전체 안내를 드릴게요. 우리 동 담당 복지플래너도 찾아 드릴 수 있어요.','창구 전체 안내',true);
+}
+
+/* ---------- 해당 서비스가 없을 때: 단지 → 동 → 담당 복지플래너 창구 ---------- */
+function aptStep(noMatch){
+ setStep('apt','담당 복지플래너 찾기');dots(Q.length);
+ const apts=[...new Set(CFG.apts.map(a=>a.apt))];
+ body.innerHTML=`<h1>사시는 아파트 단지를 골라 주세요</h1>
+ <p class="lead">${noMatch?'딱 맞는 제도는 찾지 못했어요. 우리 동네를 맡은 복지플래너가 형편에 맞는 도움을 함께 찾아 드려요.':'우리 동네를 맡은 복지플래너를 찾아 드려요.'}</p>
+ <div class="opts">${apts.map((a,i)=>`<button class="opt" type="button" data-i="${i}"><b>${esc(a)}</b></button>`).join('')}<button class="opt" type="button" data-i="-1"><b>잘 모르겠어요</b><span>상담 창구로 안내해요</span></button></div>
+ <div class="row" style="margin-top:22px"><button class="ghost" id="quit" type="button">처음으로</button></div>`;
+ body.querySelectorAll('.opt').forEach(b=>b.onclick=()=>+b.dataset.i<0?plannerResult(null):dongStep(apts[+b.dataset.i]));
+ $('#quit').onclick=home;
+ say(noMatch?'딱 맞는 제도는 찾지 못했어요. 대신 우리 동네 담당 복지플래너를 알려 드릴게요. 사시는 아파트 단지를 골라 주세요.':'우리 동네 담당 복지플래너를 찾아 드릴게요. 사시는 아파트 단지를 골라 주세요.');
+}
+function dongStep(apt){
+ setStep('apt','담당 복지플래너 찾기');
+ const opts=[];CFG.apts.filter(a=>a.apt===apt).forEach(a=>String(a.dongs).split(/[,、]/).map(d=>d.trim()).filter(Boolean).forEach(d=>opts.push({d,w:+a.w})));
+ body.innerHTML=`<h1>몇 동에 사세요?</h1><p class="lead">${esc(apt)}</p>
+ <div class="opts">${opts.map((o,i)=>`<button class="opt" type="button" data-i="${i}"><b>${esc(o.d)}</b></button>`).join('')}</div>
+ <div class="row" style="margin-top:22px"><button class="ghost" id="back" type="button">단지 다시 고르기</button><button class="ghost" id="quit" type="button">처음으로</button></div>`;
+ body.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{const o=opts[+b.dataset.i];plannerResult({apt,d:o.d,w:o.w})});
+ $('#back').onclick=()=>aptStep(false);$('#quit').onclick=home;
+ say('몇 동에 사세요? 호수는 말씀하지 않으셔도 돼요.');
+}
+function plannerResult(o){
+ const st=stats();st.planner=(st.planner||0)+1;try{localStorage.setItem('wk-stats',JSON.stringify(st))}catch(e){}
+ if(!o){const f=[...CFG.wins].sort((a,b)=>a.n-b.n)[0]||{n:1};result([{id:'consult',w:+f.n,n:'복지 상담',d:'어디에 해당하는지 함께 살펴 드려요.',b:'신분증'}],[+f.n],`안내지를 준비했어요. ${f.n}번 창구로 가세요. 그곳에서 어떤 도움이 맞는지 함께 살펴 드려요. 아래 버튼을 눌러 안내지를 받아 가세요.`,'상담 안내');return}
+ const short=o.apt.startsWith('아파트가 아니')?o.d:`${o.apt} ${o.d}`;
+ result([{id:'planner',w:o.w,n:`${short} 담당 복지플래너`,d:'우리 동네를 맡은 사회복지 공무원이에요. 지금 받을 수 있는 제도가 없어도 형편을 듣고 도울 방법을 함께 찾아 드려요.',b:'신분증'}],[o.w],`안내지를 준비했어요. ${o.w}번 창구로 가세요. 그곳에 우리 동네 담당 복지플래너가 있어요. 아래 버튼을 눌러 안내지를 받아 가세요.`,'담당 복지플래너');
+}
+
+function result(list,wins,speech,crumb,isGen){
+ setStep('result',crumb);dots(Q.length);
+ S.slip=slip(list,wins,isGen);
+ body.innerHTML=`<div class="result"><div>
+ <h1>${wins[0]}번 창구로 가세요</h1><p class="lead">${esc(winName(wins[0]))} 창구${wins.length>1?`, 그다음 ${wins.slice(1).map(w=>w+'번').join(', ')} 창구`:''}입니다.</p>
+ <div class="row" style="margin-bottom:18px"><button class="big" id="print" type="button">안내지 받기</button>${isGen?'<button class="ghost" id="plan" type="button">담당 복지플래너 찾기</button>':''}<button class="ghost" id="again" type="button">처음으로</button></div>
+ ${list.map(s=>`<div class="svc"><span class="badge">${s.w}</span><b>${esc(s.n)}</b><div>${esc(s.d)}</div><div class="note">준비물: ${esc(s.b)}</div></div>`).join('')}
+ <p class="note">입력하신 정보는 방금 지웠어요. 실제 받을 수 있는지는 담당 공무원이 확인해요. 2분 동안 쓰지 않으면 처음 화면으로 돌아가요.</p>
+ </div><div class="paper">${S.slip}</div></div>`;
+ $('#again').onclick=home;
+ if(isGen)$('#plan').onclick=()=>aptStep(false);
+ $('#print').onclick=printSlip;
+ say(speech);
+}
+
+/* ---------- 안내지(약도 + 창구번호) ---------- */
+function map(wins){
+ const WS=[...CFG.wins].map(w=>+w.n).sort((a,b)=>a-b),N=Math.max(WS.length,1),sp=232/N,base=Math.min(14,sp/2-2);
+ const X=w=>16+sp*(WS.indexOf(+w)+.5),here=[190,218];
+ wins=wins.filter(w=>WS.includes(+w));
+ if(!wins.length)wins=[NaN];
+ const route=(w,i)=>isNaN(w)?'':`<polyline points="${here[0]},${here[1]-10} ${here[0]},104 ${X(w)},104 ${X(w)},${i?78:82}" fill="none" stroke="${i?'#999':'#111'}" stroke-width="${i?3:4}" stroke-dasharray="${i?'4 5':'9 6'}" stroke-linecap="round" marker-end="url(#ar${i?'g':''})"/>`;
+ return `<svg viewBox="0 0 340 262" width="100%" role="img" aria-label="창구 가는 길 약도" style="display:block;font-family:'Noto Sans KR',sans-serif">
+ <defs><marker id="ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#111"/></marker><marker id="arg" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#999"/></marker></defs>
+ <rect x="6" y="6" width="328" height="226" fill="#fff" stroke="#111" stroke-width="3"/>
+ <line x1="162" y1="232" x2="218" y2="232" stroke="#fff" stroke-width="6"/>
+ <text x="190" y="252" text-anchor="middle" font-size="14" font-weight="700" fill="#111">입구</text>
+ <rect x="16" y="14" width="232" height="16" fill="#e5e7eb"/>
+ <text x="132" y="27" text-anchor="middle" font-size="13" fill="#333">복지 창구</text>
+ ${[...WS.filter(w=>w!==wins[0]),...WS.filter(w=>w===wins[0])].map(w=>{const t=wins.includes(w),p=w===wins[0],r=p?base+5:t?base+2:base;return `<circle cx="${X(w).toFixed(1)}" cy="58" r="${r}" fill="${p?'#111':t?'#ffd23f':'#fff'}" stroke="#111" stroke-width="2"/><text x="${X(w).toFixed(1)}" y="${58+r*.42}" text-anchor="middle" font-size="${(r*1.25).toFixed(1)}" font-family="Do Hyeon,sans-serif" fill="${p?'#fff':'#111'}">${w}</text>`}).join('')}
+ <rect x="258" y="14" width="68" height="62" fill="#f3f4f6" stroke="#bbb"/><text x="292" y="50" text-anchor="middle" font-size="13" fill="#333">상담실</text>
+ <rect x="14" y="128" width="14" height="92" fill="#e5e7eb"/>
+ <text x="48" y="178" font-size="13" fill="#333" transform="rotate(-90 48 178)" text-anchor="middle">민원 창구</text>
+ ${[0,1,2].map(r=>`<rect x="82" y="${128+r*24}" width="84" height="12" rx="3" fill="#ddd"/><rect x="214" y="${128+r*24}" width="84" height="12" rx="3" fill="#ddd"/>`).join('')}
+ <text x="124" y="198" text-anchor="middle" font-size="13" fill="#555">대기석</text>
+ <rect x="276" y="186" width="50" height="40" fill="#f3f4f6" stroke="#bbb"/><text x="301" y="211" text-anchor="middle" font-size="13" fill="#333">화장실</text>
+ ${wins.slice(1).map((w,i)=>route(w,i+1)).join('')}${route(wins[0],0)}
+ <circle cx="${here[0]}" cy="${here[1]}" r="9" fill="#e11d48" stroke="#fff" stroke-width="3"/>
+ <text x="${here[0]+16}" y="${here[1]+5}" font-size="14" font-weight="700" fill="#e11d48">지금 여기</text>
+ </svg>`;
+}
+const RCSS=`.rc{width:100%;max-width:360px;background:#fff;color:#111;padding:22px 20px 26px;font:15px/1.5 'Noto Sans KR',sans-serif;-webkit-mask:radial-gradient(circle at 8px 0,#0000 6px,#000 6.5px) -8px 0/16px 51% repeat-x,radial-gradient(circle at 8px 100%,#0000 6px,#000 6.5px) -8px 100%/16px 51% repeat-x;mask:radial-gradient(circle at 8px 0,#0000 6px,#000 6.5px) -8px 0/16px 51% repeat-x,radial-gradient(circle at 8px 100%,#0000 6px,#000 6.5px) -8px 100%/16px 51% repeat-x}
+.rc .h{text-align:center;border-bottom:2px dashed #111;padding-bottom:10px;margin-bottom:12px}
+.rc .t{font-family:'Do Hyeon',sans-serif;font-size:30px;line-height:1.1;margin:2px 0}
+.rc .go{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;border:3px solid #111;border-radius:10px;padding:10px 14px;margin-bottom:12px}
+.rc .go .n{font-family:'Do Hyeon',sans-serif;font-size:54px;line-height:1}
+.rc .go b{font-size:20px;display:block}
+.rc .it{border-top:1px solid #ccc;padding:8px 0}
+.rc .it b{font-size:16px}
+.rc .w{display:inline-block;min-width:22px;text-align:center;background:#111;color:#fff;border-radius:11px;font-size:13px;margin-right:6px}
+.rc .f{border-top:2px dashed #111;margin-top:8px;padding-top:10px;font-size:13px;text-align:center}`;
+document.head.insertAdjacentHTML('beforeend',`<style>${RCSS}</style>`);
+function slip(list,wins,isGen){
+ const d=new Date(),pad=n=>String(n).padStart(2,'0');
+ const when=`${d.getFullYear()}.${pad(d.getMonth()+1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+ return `<div class="rc"><div class="h"><div>${esc(CFG.org)}</div><div class="t">복지 안내지</div><div>${when}</div></div>
+ <div class="go"><span class="n">${wins[0]}</span><span><span>가실 곳</span><b>${wins[0]}번 ${esc(winName(wins[0]))} 창구</b>${wins.length>1?`<span>그다음 ${wins.slice(1).map(w=>w+'번').join(', ')} 창구</span>`:''}</span></div>
+ ${map(wins)}
+ <div style="margin-top:10px;font-weight:700">${isGen?'창구별 업무':'안내받을 서비스'}</div>
+ ${list.map(s=>`<div class="it"><span class="w">${s.w}</span><b>${esc(s.n)}</b><div>${esc(s.d)}</div><div>준비물: ${esc(s.b)}</div></div>`).join('')}
+ <div class="f">개인정보는 저장하지 않았습니다.<br>받을 수 있는지는 담당자가 확인합니다.<br>${esc(CFG.phone)} · 복지로 bokjiro.go.kr</div></div>`;
+}
+async function printSlip(){
+ const html=`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>복지 안내지</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;700&display=swap"><style>${RCSS}
+body{margin:0;display:flex;justify-content:center}.rc{-webkit-mask:none;mask:none}@page{size:80mm auto;margin:3mm}</style></head><body>${S.slip}<script>addEventListener('load',()=>setTimeout(()=>print(),400))<\/script></body></html>`;
+ if(!dl&&!inClaude){window.print();return}
+ if(!dl){toast('이 화면에서는 인쇄 파일을 만들 수 없어요. 오른쪽 안내지를 사진으로 찍어 가셔도 돼요.');return}
+ try{await dl.save({filename:'복지안내지.html',data:html});toast('안내지 파일을 열면 바로 인쇄 창이 떠요.')}
+ catch(e){toast(e&&e.code==='declined'?'인쇄를 취소했어요.':'인쇄 파일을 만들지 못했어요. 안내지를 사진으로 찍어 가셔도 돼요.')}
+}
+
+/* ---------- 직원 설정 화면 ---------- */
+function pinScreen(){
+ stopVoice();setStep('pin','직원 설정');
+ $('#say').textContent='직원 설정 화면이에요.';
+ body.innerHTML=`<h1>직원 설정</h1><p class="lead">비밀번호를 넣어 주세요. 처음 비밀번호는 1234예요.</p>
+ <form class="pin" id="pinF"><input id="pinI" type="password" inputmode="numeric" autocomplete="off" aria-label="비밀번호"><div class="row"><button class="big" type="submit">확인</button><button class="ghost" id="quit" type="button">처음으로</button></div></form>`;
+ $('#pinI').focus();$('#quit').onclick=home;
+ $('#pinF').onsubmit=e=>{e.preventDefault();if($('#pinI').value===String(CFG.pin))admin(clone(CFG));else{toast('비밀번호가 맞지 않아요.');$('#pinI').value=''}};
+}
+function admin(D,msg=''){
+ setStep('admin','직원 설정');
+ const inp=(sec,i,f,v,cls='')=>`<input class="${cls}" data-s="${sec}" data-i="${i}" data-f="${f}" value="${esc(v??'')}"${cls==='n'?' inputmode="numeric"':''}>`;
+ body.innerHTML=`<div class="adm"><h1>직원 설정</h1>
+ <p class="lead">인사이동으로 창구나 담당이 바뀌면 여기서 고치고 저장을 눌러 주세요. 이 기기에 저장돼요.</p>${msg}
+ <section><h2>창구</h2><div class="scroll"><table><thead><tr><th>번호</th><th>창구 이름</th><th>하는 일</th><th></th></tr></thead><tbody>
+ ${D.wins.map((w,i)=>`<tr><td>${inp('wins',i,'n',w.n,'n')}</td><td>${inp('wins',i,'name',w.name)}</td><td>${inp('wins',i,'job',w.job)}</td><td><button class="del" type="button" data-del="wins" data-i="${i}">삭제</button></td></tr>`).join('')}
+ </tbody></table></div><button class="ghost" type="button" data-add="wins">창구 추가</button></section>
+ <section><h2>아파트 단지·동별 담당 복지플래너</h2><p class="note">동은 쉼표로 나눠 적어 주세요. 예: 101동, 102동</p><div class="scroll"><table><thead><tr><th>단지 이름</th><th>동</th><th>창구</th><th></th></tr></thead><tbody>
+ ${D.apts.map((a,i)=>`<tr><td>${inp('apts',i,'apt',a.apt)}</td><td>${inp('apts',i,'dongs',a.dongs)}</td><td>${inp('apts',i,'w',a.w,'n')}</td><td><button class="del" type="button" data-del="apts" data-i="${i}">삭제</button></td></tr>`).join('')}
+ </tbody></table></div><button class="ghost" type="button" data-add="apts">줄 추가</button></section>
+ <section><h2>서비스별 창구</h2><div class="scroll"><table><thead><tr><th>서비스</th><th>창구</th></tr></thead><tbody>
+ ${SV.map(s=>`<tr><td>${esc(s.n)}</td><td>${inp('svc',0,s.id,D.svcWin[s.id]??s.w0,'n')}</td></tr>`).join('')}
+ </tbody></table></div></section>
+ <section><h2>기본 정보</h2>
+ <label class="lab">센터 이름 ${inp('top',0,'org',D.org)}</label>
+ <label class="lab">문의 전화 ${inp('top',0,'phone',D.phone)}</label>
+ <label class="lab">새 비밀번호 ${inp('top',0,'pin',D.pin)}</label>
+ <label class="lab">AI 연결 주소 ${inp('top',0,'aiUrl',D.aiUrl)}</label>
+ <p class="note">AI 연결 주소는 비워 두면 기본 AI를 써요. 다른 AI 플랫폼으로 바꿀 때 개발 담당자가 넣어요.</p></section>
+ <div class="row"><button class="big" id="save" type="button">저장</button><button class="ghost" id="exp" type="button">설정 파일 저장</button><label class="ghost" style="display:inline-flex;align-items:center;cursor:pointer">설정 파일 불러오기<input id="imp" type="file" accept=".json,application/json" hidden></label><button class="ghost" id="reset" type="button">처음 값으로</button><button class="ghost" id="quit" type="button">닫기</button></div></div>`;
+ body.querySelectorAll('input[data-s]').forEach(el=>el.oninput=()=>{const {s,i,f}=el.dataset,v=el.value;
+  if(s==='top')D[f]=v;else if(s==='svc')D.svcWin[f]=v;else D[s][+i][f]=v});
+ body.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{D[b.dataset.del].splice(+b.dataset.i,1);admin(D)});
+ body.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{b.dataset.add==='wins'?D.wins.push({n:(Math.max(0,...D.wins.map(w=>+w.n||0))+1),name:'',job:''}):D.apts.push({apt:'',dongs:'',w:''});admin(D)});
+ $('#quit').onclick=home;
+ $('#reset').onclick=()=>admin(Object.assign(clone(DEF),{pin:D.pin}),'<p class="note">처음 값을 불러왔어요. 저장을 눌러야 적용돼요.</p>');
+ $('#save').onclick=()=>{
+  const nums=D.wins.map(w=>+w.n),err=[];
+  if(nums.some(n=>!Number.isInteger(n)||n<1))err.push('창구 번호는 1 이상의 숫자로 적어 주세요.');
+  if(new Set(nums).size!==nums.length)err.push('같은 창구 번호가 두 번 있어요.');
+  D.apts=D.apts.filter(a=>String(a.apt).trim()||String(a.dongs).trim());
+  D.apts.forEach(a=>{if(!nums.includes(+a.w))err.push(`${a.apt||'단지'}의 창구 ${a.w||'(빈칸)'}번이 창구 목록에 없어요.`)});
+  SV.forEach(s=>{const v=+(D.svcWin[s.id]??s.w0);if(!nums.includes(v))err.push(`${s.n}의 창구 ${v}번이 창구 목록에 없어요.`)});
+  if(!String(D.pin).trim())err.push('비밀번호를 비워 둘 수 없어요.');
+  if(err.length){admin(D,`<p class="err">${err.map(esc).join('<br>')}</p>`);return}
+  D.wins.forEach(w=>w.n=+w.n);D.apts.forEach(a=>a.w=+a.w);
+  CFG=clone(D);applyCfg();try{localStorage.setItem('wk-cfg',JSON.stringify(CFG))}catch(e){}
+  admin(D,'<p class="note"><b>저장했어요.</b> 다음 안내부터 바로 적용돼요.</p>');
+ };
+ $('#exp').onclick=async()=>{const data=JSON.stringify(Object.assign(clone(D),{pin:undefined}),null,1);
+  if(dl){try{await dl.save({filename:'복지안내_설정.json',data})}catch(e){}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download='복지안내_설정.json';a.click();};
+ $('#imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{const c=JSON.parse(await f.text());if(!Array.isArray(c.wins))throw 0;admin(Object.assign(clone(DEF),c,{pin:D.pin}),'<p class="note">설정 파일을 불러왔어요. 저장을 눌러야 적용돼요.</p>')}
+  catch(err){toast('설정 파일을 읽지 못했어요.')}};
+}
+
+function stats(){try{return JSON.parse(localStorage.getItem('wk-stats')||'{}')||{}}catch(e){return{}}}
+
+/* 2분 동안 쓰지 않으면 처음으로 (입력 정보 삭제) */
+let idleT=null;
+function idle(){clearTimeout(idleT);if(S.step!=='home'&&S.step!=='admin')idleT=setTimeout(home,120000)}
+['pointerdown','keydown'].forEach(ev=>addEventListener(ev,idle));
+
+/* 기능 연결: 없으면 버튼·글 입력만으로 동작 */
+try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices()}catch(e){}
+const use=n=>window.claude&&window.claude.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
+use('tts').then(t=>{tts=t;if(tts&&tts.onState)tts.onState(({state})=>{if(state!=='speaking'&&talking&&!busy)endTalk()})});
+use('sample').then(s=>sample=s);
+use('downloads').then(d=>dl=d);
+mic.hidden=true;
+/* 크롬·엣지에서 파일로 열었을 때: 브라우저 내장 음성 인식을 같은 모양으로 감쌈 */
+function webDict(){
+ const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return null;
+ let r=null,h={p:()=>{},f:()=>{},s:()=>{}};
+ return{onPartial:f=>h.p=f,onFinal:f=>h.f=f,onState:f=>h.s=f,
+  start(){r=new R();r.lang='ko-KR';r.interimResults=true;r.continuous=true;
+   r.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;e.results[i].isFinal?h.f({text:t}):h.p({text:t})}};
+   r.onstart=()=>h.s({state:'listening'});r.onend=()=>h.s({state:'idle'});
+   r.onerror=e=>{h.s({state:'idle'});if(e.error==='not-allowed'||e.error==='service-not-allowed')micDenied()};
+   try{r.start();return Promise.resolve()}catch(e){return Promise.reject(e)}},
+  stop(){try{r&&r.stop()}catch(e){}return Promise.resolve()}};
+}
+use('dictation').then(d=>{
+ dict=d||(inClaude?null:webDict());d=dict;if(!d)return;mic.hidden=false;
+ d.onPartial(({text})=>{$('#heard').textContent='듣는 중: '+scrub(heardBuf+' '+text).text});
+ d.onFinal(({text})=>{heardBuf=(heardBuf+' '+text).trim();$('#heard').textContent='들은 말: '+scrub(heardBuf).text;clearTimeout(finT);finT=setTimeout(()=>d.stop().catch(()=>{}),1300)});
+ d.onState(({state})=>{mic.classList.toggle('on',state==='listening');if(state==='idle'&&heardBuf){const t=heardBuf;heardBuf='';understand(t)}});
+});
+home();
+}
+</script>
+</body>
+</html>
