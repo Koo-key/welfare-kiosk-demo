@@ -11,7 +11,7 @@ Say ''
 
 try {
   # 1) 켜져 있던 중계 프로그램 끄기 (새 버전으로 바꾸기 위해)
-  Get-Process welfare-ai-relay -ErrorAction SilentlyContinue | Stop-Process -Force
+  Get-Process welfare-ai-relay, whisper-server -ErrorAction SilentlyContinue | Stop-Process -Force
   Start-Sleep -Milliseconds 500
 
   # 2) 파일 복사 (settings.ini, usage.txt 는 이미 있으면 그대로 둠 = 키 보존)
@@ -21,7 +21,10 @@ try {
   Copy-Item "$src\settings.example.ini" $dest -Force
   Copy-Item "$src\web\*" "$dest\web" -Recurse -Force
   Get-ChildItem $src -Filter '*.html' | Copy-Item -Destination $dest -Force
-  Copy-Item "$src\uninstall.bat", "$src\uninstall.ps1", "$src\start-kiosk-check.bat" $dest -Force
+  Copy-Item "$src\uninstall.bat", "$src\uninstall.ps1", "$src\start-kiosk-check.bat", "$src\install-stt.ps1", "$src\install-stt.bat" $dest -Force
+  # 이 컴퓨터 안 음성 인식 프로그램 (모델 파일은 아래 6번에서 받음, 이미 받은 모델은 그대로)
+  New-Item -ItemType Directory -Force -Path "$dest\stt" | Out-Null
+  Copy-Item "$src\stt\whisper-server.exe", "$src\stt\LICENSE-whisper.cpp.txt" "$dest\stt" -Force
   # 인터넷에서 받은 파일 표시를 지워 실행할 때마다 경고가 뜨지 않게
   Get-ChildItem $dest -Recurse -File | Unblock-File -ErrorAction SilentlyContinue
   # 캐릭터 그림 폴더: 이미 넣은 PNG 는 지우지 않고 안내 글만 새로
@@ -32,7 +35,32 @@ try {
     Say '설정 파일(settings.ini)을 새로 만들었어요.' 'Green'
   } else {
     Say '기존 설정 파일(settings.ini)은 그대로 두었어요. (API 키 유지)' 'Green'
+    # 새 버전에서 생긴 설정 줄(예: admin_pin, browser, stt)이 없으면 설명과 함께 맨 아래에 붙임. 이미 있는 줄·값은 건드리지 않음
+    $have = @{}
+    foreach ($l in (Get-Content "$dest\settings.ini" -Encoding UTF8)) { if ($l -match '^\s*([A-Za-z_]+)\s*=') { $have[$Matches[1].ToLower()] = $true } }
+    $add = New-Object System.Collections.Generic.List[string]
+    $buf = New-Object System.Collections.Generic.List[string]
+    $names = @()
+    foreach ($l in (Get-Content "$src\settings.example.ini" -Encoding UTF8)) {
+      if ($l -match '^\s*$') { $buf.Clear(); continue }
+      if ($l -match '^\s*([A-Za-z_]+)\s*=') {
+        $k = $Matches[1].ToLower()
+        if (-not $have.ContainsKey($k)) { $add.Add(''); $add.AddRange($buf); $add.Add($l); $names += $k }
+        $buf.Clear(); continue
+      }
+      $buf.Add($l)
+    }
+    if ($add.Count -gt 0) {
+      $text = "`r`n# ── 새 버전에서 추가된 설정 ($(Get-Date -Format 'yyyy-MM-dd')) ──" + (($add | ForEach-Object { "`r`n$_" }) -join '') + "`r`n"
+      [System.IO.File]::AppendAllText("$dest\settings.ini", $text, (New-Object System.Text.UTF8Encoding $false))
+      Say ("설정 파일에 새 설정 줄을 덧붙였어요: " + ($names -join ', ')) 'Green'
+    }
   }
+
+  # 윈도우 앱 실행 제한(S 모드, 스마트 앱 컨트롤)이 켜져 있으면 서명 없는 중계 프로그램이 막힘 → 미리 알림
+  $cip = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -ErrorAction SilentlyContinue
+  if ($cip -and $cip.SkuPolicyRequired -eq 1) { Say '주의: 이 컴퓨터는 S 모드예요. AI 중계 프로그램이 실행되지 않아요. 설명서 9번을 봐 주세요.' 'Yellow' }
+  if ($cip -and ($cip.VerifiedAndReputablePolicyState -eq 1 -or $cip.VerifiedAndReputablePolicyState -eq 2)) { Say '주의: 스마트 앱 컨트롤이 켜져 있어요. AI 중계 프로그램이 막힐 수 있어요. 설명서 9번을 봐 주세요.' 'Yellow' }
 
   # 3) 바로가기 만들기
   $ws = New-Object -ComObject WScript.Shell
@@ -66,6 +94,14 @@ try {
     powercfg /change monitor-timeout-ac 0 | Out-Null
     powercfg /change standby-timeout-ac 0 | Out-Null
     Say '전원 연결 상태에서 화면 끄기·절전을 껐어요.' 'Green'
+  }
+
+  # 6) 이 컴퓨터 안 음성 인식을 쓸 때(stt = browser·off 가 아닐 때) 모델 받기 (실패해도 설치는 계속. 나중에 install-stt.bat 으로 다시)
+  Get-ChildItem $dest -Recurse -File | Unblock-File -ErrorAction SilentlyContinue
+  $ini = Get-Content "$dest\settings.ini" -Encoding UTF8
+  if (-not ($ini -match '^\s*stt\s*=\s*(browser|chrome|google|off|no)\s*$')) {
+    & "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$dest\install-stt.ps1" -Src $src
+    if ($LASTEXITCODE -ne 0) { Say '음성 인식 모델은 나중에 C:\welfare-kiosk\install-stt.bat 으로 다시 받을 수 있어요.' 'Yellow' }
   }
 
   Say ''

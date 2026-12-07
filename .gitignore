@@ -5,3 +5,4 @@ relay.log*
 relay/dist/
 browser-profile/
 start-kiosk.log
+relay/tools/whisper-out/
