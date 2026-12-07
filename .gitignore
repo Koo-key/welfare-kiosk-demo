@@ -1,0 +1,6 @@
+# 중계 프로그램: API 키가 든 설정과 사용 기록은 절대 올리지 않음
+settings.ini
+usage.txt
+relay.log*
+relay/dist/
+browser-profile/
