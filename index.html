@@ -8,12 +8,12 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;700&display=swap">
 <style>
 /* VOICE everyday and kind: a patient clerk talking to an older resident, big words, one thing at a time
-   IDEA the welfare counter at a 동 주민센터: a friendly staff character in a yellow vest, numbered counter signs, a printed slip
-   PICTURE the character on a cobalt field, mouth moving with each syllable; at the end a thermal-paper slip with a floor map and the counter number
-   COLOUR cobalt #1d4ed8 field, white panel, counter-sign yellow #ffd23f for numbers and choices; night keeps cobalt deeper
+   IDEA the welfare counter at a 동 주민센터: a friendly staff character in a neutral vest, numbered counter signs, a printed slip
+   PICTURE the character on a calm field (staff pick the colour; no party colours), mouth moving with each syllable; at the end a thermal-paper slip with a floor map and the counter number
+   COLOUR one staff-chosen neutral colour (default teal #1f5c5a) for field, buttons and choices; ink and tints computed for contrast
    TYPE Do Hyeon (signage lettering) for titles and numbers + Noto Sans KR at 20px for reading
    LAYOUT laptop: character field left 40%, conversation panel right; phone: character band on top, panel below */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f131d);--ink:light-dark(#121624,#eef1f8);--mute:light-dark(#4a5168,#a9b1c7);--soft:light-dark(#eef2ff,#1a2134);--line:light-dark(#c6d0ef,#2e3854);--blue:light-dark(#1d4ed8,#163aa6);--blueInk:light-dark(#1d4ed8,#9db6ff);--sun:#ffd23f;--sunInk:#2a2100}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f131d);--ink:light-dark(#121624,#eef1f8);--mute:light-dark(#4a5168,#a9b1c7);--soft:light-dark(#e9efee,#17262a);--line:light-dark(#bfd0ce,#2b4144);--blue:light-dark(#1f5c5a,#174543);--stageInk:#fff;--whoInk:#1f5c5a;--blueInk:light-dark(#1f5c5a,#7cc4bf);--sun:#1f5c5a;--sunInk:#fff}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -22,7 +22,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.55 "Noto Sans KR
 h1,h2,.num{font-family:"Do Hyeon","Noto Sans KR",sans-serif;font-weight:400;letter-spacing:-.01em;line-height:1.1}
 button,input{font:inherit;color:inherit}
 .app{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);height:100%}
-.stage{background:var(--blue);color:#fff;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:20px max(3vw,16px);position:relative;overflow:hidden}
+.stage{background:var(--blue);color:var(--stageInk);display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:20px max(3vw,16px);position:relative;overflow:hidden}
 .org{font-size:17px;opacity:.9;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .char{display:grid;place-items:end center;min-height:0}
 .char svg{width:min(100%,380px);height:100%;max-height:440px}
@@ -31,8 +31,8 @@ button,input{font:inherit;color:inherit}
 .charImg img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center bottom}
 .bubble{background:#fff;color:#121624;border-radius:22px;padding:18px 22px;font-size:22px;line-height:1.45;position:relative;min-height:3.4em;box-shadow:0 2px 0 #0002}
 .bubble::before{content:"";position:absolute;left:50%;top:-14px;border:14px solid transparent;border-top:0;border-bottom-color:#fff;transform:translateX(-50%)}
-.bubble .who{display:block;font-size:15px;color:#1d4ed8;font-weight:700;margin-bottom:2px}
-.replay{margin-top:10px;background:none;border:2px solid #fff8;color:#fff;border-radius:999px;padding:6px 16px;font-size:17px;cursor:pointer;min-height:44px}
+.bubble .who{display:block;font-size:15px;color:var(--whoInk);font-weight:700;margin-bottom:2px}
+.replay{margin-top:10px;background:none;border:2px solid color-mix(in srgb,var(--stageInk) 55%,transparent);color:var(--stageInk);border-radius:999px;padding:6px 16px;font-size:17px;cursor:pointer;min-height:44px}
 .panel{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px max(3vw,16px);border-bottom:1px solid var(--line);flex-wrap:wrap}
 .dots{display:flex;gap:8px}
@@ -48,13 +48,13 @@ h2{font-size:30px;margin:0 0 10px}
 .opt span{font-size:17px;color:var(--mute)}
 .opt:hover{border-color:var(--blueInk)}
 .opt[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:var(--sunInk)}
-.opt[aria-pressed=true] span{color:#4a3d00}
+.opt[aria-pressed=true] span{color:var(--sunInk);opacity:.85}
 .big{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:72px;padding:0 34px;border-radius:999px;border:0;background:var(--sun);color:var(--sunInk);font-family:"Do Hyeon",sans-serif;font-size:30px;cursor:pointer}
 .ghost{min-height:56px;padding:0 22px;border-radius:999px;border:2px solid var(--line);background:none;cursor:pointer;font-size:19px}
-button:focus-visible,input:focus-visible,summary:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:4px solid var(--blueInk);outline-offset:3px}
 .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 .talk{border-top:1px solid var(--line);padding:12px max(3vw,16px);display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--bg)}
-.mic{width:76px;height:76px;border-radius:50%;border:0;background:var(--blue);color:#fff;cursor:pointer;display:grid;place-items:center;flex:none}
+.mic{width:76px;height:76px;border-radius:50%;border:0;background:var(--blue);color:var(--stageInk);cursor:pointer;display:grid;place-items:center;flex:none}
 .mic.on{background:#e11d48;animation:pulse 1.2s infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 12px #e11d4833}}
 .talk form{flex:1;display:flex;gap:8px;min-width:240px}
@@ -127,6 +127,11 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:4px solid
 .quick{margin:28px 0 0;padding:18px 20px;border:2px solid var(--line);border-radius:18px}
 .quick h2{font-size:26px}
 .quick p{margin:0 0 12px}
+.adm .swatches{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.adm .swatches button,.adm .swc{display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:0 16px 0 8px;border:2px solid var(--line);border-radius:26px;background:none;cursor:pointer;font-size:16px}
+.adm .swatches button[aria-pressed=true]{border-color:var(--blueInk);font-weight:700;box-shadow:0 0 0 2px var(--blueInk)}
+.adm .swatches i{width:34px;height:34px;border-radius:50%;border:1px solid #0003;flex:none}
+.adm .swc{padding-left:16px}.adm .swc input{width:44px;height:34px;min-height:0;padding:0;border:0;background:none}
 .adm .chSlots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:0 0 12px}
 .adm .chSlot{border:2px solid var(--line);border-radius:14px;padding:10px;display:grid;gap:6px;align-content:start}
 .adm .chSlot small{color:var(--mute);font-size:14px;overflow-wrap:anywhere}
@@ -175,10 +180,10 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
     <ellipse cx="150" cy="350" rx="100" ry="10" fill="#0003"/>
     <g id="bob">
      <path d="M52 360C52 275 95 246 150 246s98 29 98 114Z" fill="#f4f6fb"/>
-     <path d="M70 360C72 290 98 262 126 254l24 46 24-46c28 8 54 36 56 106Z" fill="#ffd23f"/>
-     <path d="M126 254l24 46 24-46" fill="none" stroke="#e5b800" stroke-width="3"/>
-     <rect x="176" y="300" width="38" height="22" rx="5" fill="#fff" stroke="#e5b800" stroke-width="2"/>
-     <rect x="183" y="308" width="24" height="5" rx="2" fill="#1d4ed8"/>
+     <path d="M70 360C72 290 98 262 126 254l24 46 24-46c28 8 54 36 56 106Z" fill="#e3d8c3"/>
+     <path d="M126 254l24 46 24-46" fill="none" stroke="#c2b08c" stroke-width="3"/>
+     <rect x="176" y="300" width="38" height="22" rx="5" fill="#fff" stroke="#c2b08c" stroke-width="2"/>
+     <rect x="183" y="308" width="24" height="5" rx="2" fill="#6b7280"/>
      <rect x="136" y="220" width="28" height="36" fill="#f0c39d"/>
      <circle cx="60" cy="152" r="17" fill="#f6cdaa"/><circle cx="240" cy="152" r="17" fill="#f6cdaa"/>
      <circle cx="150" cy="142" r="92" fill="#ffdcbf"/>
@@ -220,7 +225,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 /* ---------- 직원 설정: 창구·담당이 바뀌면 화면의 "직원 설정"에서 고칩니다 (이 기기에 저장) ---------- */
 const DEF={org:'○○동 행정복지센터',phone:'보건복지상담센터 129',pin:'1234',aiUrl:'',
  wins:[{n:1,name:'복지 상담',job:'기초생활보장, 긴급복지, 의료비 상담'},{n:2,name:'어르신·장애인',job:'기초연금, 돌봄, 장애인 지원'},{n:3,name:'아이·출산',job:'부모급여, 아동수당, 출산 지원'},{n:4,name:'일자리·청년',job:'노인일자리, 취업 지원, 청년 월세'},{n:5,name:'바우처·감면',job:'에너지바우처, 문화누리카드, 각종 감면'},{n:6,name:'복지플래너 1',job:'햇살마을 1단지, 주택가 1~5통 담당'},{n:7,name:'복지플래너 2',job:'햇살마을 2단지, 푸른숲아파트, 주택가 6~10통 담당'}],
- svcWin:{},map:null,char:null,
+ svcWin:{},map:null,char:null,color:'#1f5c5a',
  apts:[{apt:'햇살마을 1단지',dongs:'101동, 102동, 103동, 104동, 105동',w:6},{apt:'햇살마을 2단지',dongs:'201동, 202동, 203동',w:7},{apt:'푸른숲아파트',dongs:'1동, 2동, 3동, 4동',w:7},{apt:'아파트가 아니에요 (주택·빌라)',dongs:'1~5통',w:6},{apt:'아파트가 아니에요 (주택·빌라)',dongs:'6~10통',w:7}]};
 const clone=o=>JSON.parse(JSON.stringify(o));
 let CFG=clone(DEF);
@@ -471,7 +476,7 @@ function pick(ks,fromTap){
  }
  const o=q.o[ks[0]];S.ans[q.id]=o.v;
  body.querySelectorAll('.opt').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.k===ks[0]));
- setTimeout(()=>S.qi+1<Q.length?ask(S.qi+1,o.a):finish(),250);
+ setTimeout(()=>{if(S.step!=='q'||Q[S.qi]!==q)return;S.qi+1<Q.length?ask(S.qi+1,o.a):finish()},250);
 }
 
 /* 말·글 답변 해석: 핵심어 → 숫자(나이) → AI */
@@ -626,6 +631,28 @@ function mapEd(D){
   const nx=T.slice(T.indexOf(mapSel)+1).concat(T).find(k=>!done(k));if(nx)mapSel=nx;mapEd(D)};
 }
 
+/* ---------- 화면 색 ----------
+   직원 설정에서 고른 색 하나(CFG.color)로 왼쪽 바탕, 버튼, 고른 답, 막대 색을 맞춥니다.
+   글자 색(흰색/검은색)과 흰 바탕·어두운 바탕 위 글자용 진한·밝은 색은 대비(4.5:1 이상)를 계산해 자동으로 정합니다. */
+const THEMES=[['#1f5c5a','차분한 청록'],['#2e5e3e','숲 초록'],['#6d4c35','따뜻한 갈색'],['#48505a','짙은 회색'],['#e9dfcc','밝은 베이지'],['#e4e6e9','밝은 회색']];
+const hx=h=>{h=String(h||'').trim();if(/^#[0-9a-f]{3}$/i.test(h))h='#'+[...h.slice(1)].map(c=>c+c).join('');return/^#[0-9a-f]{6}$/i.test(h)?h.toLowerCase():null};
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const toHex=a=>'#'+a.map(v=>Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,'0')).join('');
+const mix=(a,b,t)=>{const x=rgb(a),y=rgb(b);return toHex(x.map((v,i)=>v+(y[i]-v)*t))};
+const lum=h=>{const c=rgb(h).map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+const contrast=(a,b)=>{const x=lum(a),y=lum(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+function toward(c,target,bg,need=4.5){let t=0,v=c;while(contrast(v,bg)<need&&t<1){t+=.05;v=mix(c,target,t)}return v}
+function applyTheme(color){
+ const c=hx(color)||THEMES[0][0],r=document.documentElement.style,dark='#0f131d',ink=contrast('#ffffff',c)>=contrast('#121624',c)?'#ffffff':'#121624';
+ const light=ink!=='#ffffff',stageN=light?c:mix(c,'#000000',.25);
+ r.setProperty('--blue',`light-dark(${c},${stageN})`);
+ r.setProperty('--blueInk',`light-dark(${toward(c,'#000000','#ffffff')},${toward(c,'#ffffff',dark)})`);
+ r.setProperty('--whoInk',toward(c,'#000000','#ffffff'));
+ r.setProperty('--sun',c);r.setProperty('--sunInk',ink);r.setProperty('--stageInk',ink);
+ r.setProperty('--soft',`light-dark(${mix(c,'#ffffff',.9)},${mix(c,dark,.82)})`);
+ r.setProperty('--line',`light-dark(${mix(c,'#ffffff',.72)},${mix(c,dark,.65)})`);
+}
+
 /* ---------- 캐릭터 그림 바꾸기 ----------
    1) 직원 설정에서 올린 그림(CFG.char)  2) 이 화면 옆 "캐릭터" 폴더의 그림  3) 기본 SVG 캐릭터  순서로 씁니다.
    폴더 파일 이름: 입다문얼굴.png(필수) 입벌린얼굴.png(필수) 입조금벌린얼굴.png 눈감은얼굴.png(선택)
@@ -678,7 +705,7 @@ function map(wins){
  <text x="190" y="252" text-anchor="middle" font-size="14" font-weight="700" fill="#111">입구</text>
  <rect x="16" y="14" width="232" height="16" fill="#e5e7eb"/>
  <text x="132" y="27" text-anchor="middle" font-size="13" fill="#333">복지 창구</text>
- ${[...WS.filter(w=>w!==wins[0]),...WS.filter(w=>w===wins[0])].map(w=>{const t=wins.includes(w),p=w===wins[0],r=p?base+5:t?base+2:base;return `<circle cx="${X(w).toFixed(1)}" cy="58" r="${r}" fill="${p?'#111':t?'#ffd23f':'#fff'}" stroke="#111" stroke-width="2"/><text x="${X(w).toFixed(1)}" y="${58+r*.42}" text-anchor="middle" font-size="${(r*1.25).toFixed(1)}" font-family="Do Hyeon,sans-serif" fill="${p?'#fff':'#111'}">${w}</text>`}).join('')}
+ ${[...WS.filter(w=>w!==wins[0]),...WS.filter(w=>w===wins[0])].map(w=>{const t=wins.includes(w),p=w===wins[0],r=p?base+5:t?base+2:base;return `<circle cx="${X(w).toFixed(1)}" cy="58" r="${r}" fill="${p?'#111':t?'#d4d4d4':'#fff'}" stroke="#111" stroke-width="2"/><text x="${X(w).toFixed(1)}" y="${58+r*.42}" text-anchor="middle" font-size="${(r*1.25).toFixed(1)}" font-family="Do Hyeon,sans-serif" fill="${p?'#fff':'#111'}">${w}</text>`}).join('')}
  <rect x="258" y="14" width="68" height="62" fill="#f3f4f6" stroke="#bbb"/><text x="292" y="50" text-anchor="middle" font-size="13" fill="#333">상담실</text>
  <rect x="14" y="128" width="14" height="92" fill="#e5e7eb"/>
  <text x="48" y="178" font-size="13" fill="#333" transform="rotate(-90 48 178)" text-anchor="middle">민원 창구</text>
@@ -756,6 +783,9 @@ function admin(D,msg='',keep=false){
  <section><h2>창구</h2><div class="scroll"><table><thead><tr><th>번호</th><th>창구 이름</th><th>하는 일</th><th></th></tr></thead><tbody>
  ${D.wins.map((w,i)=>`<tr><td>${inp('wins',i,'n',w.n,'n')}</td><td>${inp('wins',i,'name',w.name)}</td><td>${inp('wins',i,'job',w.job)}</td><td><button class="del" type="button" data-del="wins" data-i="${i}">삭제</button></td></tr>`).join('')}
  </tbody></table></div><button class="ghost" type="button" data-add="wins">창구 추가</button></section>
+ <section><h2>화면 색</h2><p class="note">왼쪽 바탕, 버튼, 고른 답에 쓰는 색이에요. 정당을 떠올리게 하는 색(파랑·빨강·노랑·주황·보라 등)은 피하시길 권해요. 글자 색은 자동으로 잘 보이게 맞춰요.</p>
+ <div class="swatches">${THEMES.map(([c,n])=>`<button type="button" data-th="${c}" aria-pressed="${(hx(D.color)||THEMES[0][0])===c}"><i style="background:${c}"></i>${n}</button>`).join('')}
+ <label class="swc">직접 고르기 <input type="color" id="thPick" value="${hx(D.color)||THEMES[0][0]}"></label></div></section>
  <section><h2>캐릭터</h2><p class="note">같은 크기·같은 위치로 그린 그림을 올리면 도우미 캐릭터가 바뀌어요. 배경이 투명한 PNG가 가장 좋아요. 지금 쓰는 그림: <b id="chSrc"></b></p>
  <div class="chSlots">${CH_KEYS.map(([k,f,l,req])=>`<div class="chSlot"><div class="chTh">${D.char&&D.char[k]?`<img src="${D.char[k]}" alt="">`:'<span>없음</span>'}</div><b>${l}</b><small>${req?'꼭 필요':'있으면 좋음'} · ${f}.png</small>
   <label class="ghost">올리기<input type="file" data-ch="${k}" accept="image/png,image/webp,image/gif,image/jpeg" hidden></label>${D.char&&D.char[k]?`<button class="del" type="button" data-chdel="${k}">지우기</button>`:''}</div>`).join('')}</div>
@@ -779,7 +809,9 @@ function admin(D,msg='',keep=false){
  <div class="row"><button class="big" id="save" type="button">저장</button><button class="ghost" id="exp" type="button">설정 파일 저장</button><label class="ghost" style="display:inline-flex;align-items:center;cursor:pointer">설정 파일 불러오기<input id="imp" type="file" accept=".json,application/json" hidden></label><button class="ghost" id="reset" type="button">처음 값으로</button><button class="ghost" id="quit" type="button">닫기</button></div></div>`;
  if(keep)body.scrollTop=top;
  mapEd(D);
- applyChar(D.char||null);$('#chSrc').textContent=CH_SRC==='기본'?'기본 그림':CH_SRC==='직원 설정'?'여기에 올린 그림':'캐릭터 폴더의 그림';
+ applyTheme(D.color);applyChar(D.char||null);
+ body.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{D.color=b.dataset.th;admin(D,'',true)});
+ $('#thPick').onchange=e=>{D.color=e.target.value;admin(D,'',true)};$('#chSrc').textContent=CH_SRC==='기본'?'기본 그림':CH_SRC==='직원 설정'?'여기에 올린 그림':'캐릭터 폴더의 그림';
  body.querySelectorAll('[data-ch]').forEach(el=>el.onchange=async()=>{const f=el.files[0];if(!f)return;
   try{const r=await loadCharImg(f),k=el.dataset.ch;D.char=Object.assign({},D.char||{});D.char[k]=r.d;D.char.dim=D.char.dim||{};D.char.dim[k]=[r.w,r.h];
    const ds=Object.values(D.char.dim),a=ds.map(([w,h])=>(w/h).toFixed(2));D.char.warn=new Set(a).size>1?'올린 그림들의 가로·세로 비율이 달라요. 같은 캔버스 크기로 저장한 그림이어야 입이 제자리에서 움직여요.':'';
@@ -804,7 +836,7 @@ function admin(D,msg='',keep=false){
   const el=body.querySelector(`details[data-id="${id}"] input`);if(el){el.scrollIntoView({block:'center'});el.focus()}};
  body.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{D[b.dataset.del].splice(+b.dataset.i,1);admin(D,'',true)});
  body.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{b.dataset.add==='wins'?D.wins.push({n:(Math.max(0,...D.wins.map(w=>+w.n||0))+1),name:'',job:''}):D.apts.push({apt:'',dongs:'',w:''});admin(D,'',true)});
- $('#quit').onclick=()=>{applyChar();home()};$('#toStats').onclick=()=>{applyChar();statsView()};
+ $('#quit').onclick=()=>{applyTheme(CFG.color);applyChar();home()};$('#toStats').onclick=()=>{applyTheme(CFG.color);applyChar();statsView()};
  $('#reset').onclick=()=>admin(Object.assign(clone(DEF),{pin:D.pin}),'<p class="note">처음 값을 불러왔어요. 저장을 눌러야 적용돼요.</p>');
  $('#save').onclick=()=>{
   const nums=D.wins.map(w=>+w.n),err=[];
@@ -1030,7 +1062,7 @@ use('dictation').then(d=>{
  d.onFinal(({text})=>{heardBuf=(heardBuf+' '+text).trim();$('#heard').textContent='들은 말: '+scrub(heardBuf).text;clearTimeout(finT);finT=setTimeout(()=>d.stop().catch(()=>{}),1300)});
  d.onState(({state})=>{mic.classList.toggle('on',state==='listening');if(state==='idle'&&heardBuf){const t=heardBuf;heardBuf='';understand(t,'voice')}});
 });
-applyChar();loadCharFolder().then(r=>{CH_FOLDER=r;if(r&&S.step!=='admin')applyChar()});
+applyTheme(CFG.color);applyChar();loadCharFolder().then(r=>{CH_FOLDER=r;if(r&&S.step!=='admin')applyChar()});
 home();
 }
 </script>
