@@ -11,7 +11,7 @@ Say ''
 
 try {
   # 1) 켜져 있던 중계 프로그램 끄기 (새 버전으로 바꾸기 위해)
-  Get-Process welfare-ai-relay -ErrorAction SilentlyContinue | Stop-Process -Force
+  Get-Process welfare-ai-relay, whisper-server -ErrorAction SilentlyContinue | Stop-Process -Force
   Start-Sleep -Milliseconds 500
 
   # 2) 파일 복사 (settings.ini, usage.txt 는 이미 있으면 그대로 둠 = 키 보존)
@@ -21,7 +21,10 @@ try {
   Copy-Item "$src\settings.example.ini" $dest -Force
   Copy-Item "$src\web\*" "$dest\web" -Recurse -Force
   Get-ChildItem $src -Filter '*.html' | Copy-Item -Destination $dest -Force
-  Copy-Item "$src\uninstall.bat", "$src\uninstall.ps1", "$src\start-kiosk-check.bat" $dest -Force
+  Copy-Item "$src\uninstall.bat", "$src\uninstall.ps1", "$src\start-kiosk-check.bat", "$src\install-stt.ps1", "$src\install-stt.bat" $dest -Force
+  # 이 컴퓨터 안 음성 인식 프로그램 (모델 파일은 아래 6번에서 받음, 이미 받은 모델은 그대로)
+  New-Item -ItemType Directory -Force -Path "$dest\stt" | Out-Null
+  Copy-Item "$src\stt\whisper-server.exe", "$src\stt\LICENSE-whisper.cpp.txt" "$dest\stt" -Force
   # 인터넷에서 받은 파일 표시를 지워 실행할 때마다 경고가 뜨지 않게
   Get-ChildItem $dest -Recurse -File | Unblock-File -ErrorAction SilentlyContinue
   # 캐릭터 그림 폴더: 이미 넣은 PNG 는 지우지 않고 안내 글만 새로
@@ -67,6 +70,11 @@ try {
     powercfg /change standby-timeout-ac 0 | Out-Null
     Say '전원 연결 상태에서 화면 끄기·절전을 껐어요.' 'Green'
   }
+
+  # 6) 음성 인식 모델 받기 (실패해도 설치는 계속. 나중에 install-stt.bat 으로 다시)
+  Get-ChildItem $dest -Recurse -File | Unblock-File -ErrorAction SilentlyContinue
+  & "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$dest\install-stt.ps1" -Src $src
+  if ($LASTEXITCODE -ne 0) { Say '음성 인식 모델은 나중에 C:\welfare-kiosk\install-stt.bat 으로 다시 받을 수 있어요.' 'Yellow' }
 
   Say ''
   Say '설치가 끝났어요!' 'Cyan'
