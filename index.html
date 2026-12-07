@@ -83,6 +83,19 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:4px solid
 .adm .del{min-height:48px;padding:0 14px;border-radius:10px;border:2px solid var(--line);background:none;cursor:pointer;font-size:16px;white-space:nowrap}
 .adm .lab{display:grid;grid-template-columns:10em minmax(0,1fr);gap:10px;align-items:center;margin:8px 0}
 .adm .err{color:#e11d48;font-weight:700}
+.adm .sv{border:2px solid var(--line);border-radius:14px;margin:0 0 10px;padding:0 14px}
+.adm .sv[open]{padding-bottom:14px}
+.adm .sv summary{color:inherit;gap:10px;font-size:18px;min-height:56px}
+.adm .sv summary .badge{flex:none}
+.adm .sv summary small{color:var(--mute);margin-left:auto;font-size:15px;white-space:nowrap}
+.adm textarea{width:100%;min-height:72px;font:inherit;font-size:17px;padding:8px 10px;border:2px solid var(--line);border-radius:10px;background:var(--bg)}
+.adm select{min-height:48px;font-size:17px;padding:0 10px;border:2px solid var(--line);border-radius:10px;background:var(--bg);max-width:100%}
+.adm fieldset{border:0;padding:0;margin:12px 0 0}
+.adm legend{font-weight:700;padding:0;margin-bottom:4px}
+.adm .chips{display:flex;flex-wrap:wrap;gap:8px}
+.adm .chips label{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:2px solid var(--line);border-radius:22px;cursor:pointer;font-size:16px}
+.adm .chips input{width:20px;min-height:20px;height:20px;margin:0}
+.adm .chips label:has(input:checked){border-color:var(--blueInk);background:var(--soft);font-weight:700}
 .pin{max-width:320px}
 .pin input{width:100%;min-height:64px;font-size:28px;text-align:center;letter-spacing:.3em;border:2px solid var(--line);border-radius:14px;background:var(--bg);margin:6px 0 14px}
 @media(max-width:600px){.adm .lab{grid-template-columns:minmax(0,1fr);gap:2px}.adm table{font-size:15px}}
@@ -204,7 +217,7 @@ const Q=[
 ];
 
 /* 서비스: 실제 제도 이름 기반 예시. 조건은 단순화했으며 실제 자격은 담당자가 확인 */
-const SV=[
+const SV0=[
  {id:'basic',w:1,n:'기초생활보장 (생계·의료·주거·교육급여)',d:'소득과 재산이 기준보다 적은 가구의 생활비, 병원비, 집세, 교육비를 지원해요.',b:'신분증, 통장 사본, 임대차계약서(세입자)',f:p=>(low(p)?2:0)+(p.inc==='r'?-2:0)+(['money','medical','house','any'].includes(p.need)?2:0)},
  {id:'urgent',w:1,n:'긴급복지지원',d:'갑자기 일을 잃거나 큰 병이 생겨 살기 어려울 때 생계비·의료비를 먼저 지원해요.',b:'신분증, 위기 사유를 알 수 있는 서류(있으면)',f:p=>(['money','medical'].includes(p.need)?2:0)+(low(p)?1:0)},
  {id:'catas',w:1,n:'재난적의료비 지원',d:'소득에 비해 너무 큰 병원비가 나왔을 때 일부를 돌려받을 수 있어요. 국민건강보험공단과 연계해요.',b:'신분증, 진료비 영수증, 통장 사본',f:p=>(p.need==='medical'?3:0)+(p.inc==='m'?-1:0)},
@@ -221,13 +234,38 @@ const SV=[
  {id:'culture',w:5,n:'문화누리카드',d:'수급·차상위 가구에 문화, 여행, 체육에 쓸 수 있는 카드를 드려요.',b:'신분증',f:p=>(p.inc==='r'||p.inc==='n')?3:0}
 ];
 const low=p=>['n','h','u'].includes(p.inc);
-SV.forEach(s=>s.w0=s.w);
-function applyCfg(){SV.forEach(s=>s.w=+(CFG.svcWin[s.id]??s.w0))}
-applyCfg();
+/* 직원 설정에서 고칠 수 있는 대상 조건. 비어 있으면 "누구나". 처음 들어 있는 서비스는 조건을 바꾸기 전까지 위의 자세한 규칙(f)으로 찾음 */
+const R0={basic:{need:['money','medical','house'],inc:['n','h','u']},urgent:{need:['money','medical'],inc:['n','h','u']},catas:{need:['medical'],inc:['r','n','h','u']},
+ pension:{age:['s'],inc:['r','n','h','u']},care:{age:['s'],need:['care']},dispen:{x:['dis']},disact:{x:['dis'],need:['care']},parent:{x:['baby']},first:{x:['preg']},
+ seniorjob:{age:['s'],need:['job']},kuk:{age:['y','a'],need:['job']},youth:{age:['y'],need:['house']},energy:{inc:['r','n'],x:['dis','baby','preg']},culture:{inc:['r','n']}};
+const RG=[['need','어떤 도움이 필요할 때',Q[0].o.filter(o=>o.v!=='any')],['age','나이',Q[1].o],['house','함께 사는 사람',Q[2].o],['inc','살림 형편',Q[3].o],['x','해당 사항 (하나라도 있으면)',Q[4].o.filter(o=>o.v!=='none')]];
+const normR=r=>{const o={};RG.forEach(([g,,opts])=>o[g]=opts.map(x=>x.v).filter(v=>(r&&r[g]||[]).includes(v)));return o};
+const sameR=(a,b)=>JSON.stringify(normR(a))===JSON.stringify(normR(b));
+DEF.svcs=SV0.map(s=>({id:s.id,n:s.n,d:s.d,b:s.b,w:s.w,r:normR(R0[s.id]),k:''}));
+function loadSvcs(c){/* 예전 설정 파일(서비스별 창구만 있던 것)도 읽음 */
+ const list=Array.isArray(c.svcs)?c.svcs:clone(DEF.svcs);
+ if(!Array.isArray(c.svcs)&&c.svcWin)list.forEach(s=>{if(c.svcWin[s.id]!=null&&c.svcWin[s.id]!=='')s.w=+c.svcWin[s.id]});
+ return list.map(s=>({id:String(s.id||''),n:String(s.n||''),d:String(s.d||''),b:String(s.b||''),w:s.w,r:normR(s.r),k:String(s.k||'')}));
+}
+CFG.svcs=loadSvcs(CFG);CFG.svcWin={};
+const kws=s=>String(s.k||'').split(/[,，]/).map(w=>w.trim()).filter(Boolean);
+let SV=[],kwReady=false;
+function applyCfg(){
+ SV=CFG.svcs.map(c=>{const b=SV0.find(s=>s.id===c.id),fixed=b&&sameR(c.r,R0[c.id]);return Object.assign({},c,{w:+c.w,f:fixed?b.f:null})});
+ if(kwReady)SV.forEach(s=>kws(s).forEach(w=>KW.add(w)));
+}
+const pass=(r,p,kw)=>['age','house','inc'].every(g=>!r[g].length||r[g].includes(p[g]))&&(!r.x.length||r.x.some(v=>p.x.has(v)))&&(kw||!r.need.length||p.need==='any'||r.need.includes(p.need));
+function score(s,p){
+ const kw=kws(s).some(w=>p.said.includes(w));
+ let sc=s.f?s.f(p):(pass(s.r,p,kw)?3+(s.r.need.includes(p.need)?1:0):0);
+ if(kw&&pass(s.r,p,true))sc=Math.max(sc,5);
+ return sc;
+}
 
 /* ---------- 개인 식별 정보 지우기: 화면 표시와 AI 전송 전에 항상 거침 ---------- */
 const KW=new Set(['차상위','수급자','수급','노인','청년','어르신','장애인','임산부','혼자','배우자','자녀','가족']);
 Q.forEach(q=>q.o.forEach(o=>o.k.forEach(k=>KW.add(k))));
+kwReady=true;applyCfg();
 const SUR='김이박최정강조윤장임한오서신권황안송류전홍고문양손배백허유남심노하곽성차주우구민진나지엄채원천방공현함변염여추도석선설마길연위표명기반왕금옥육인맹제탁국어은편용예봉경사부';
 function scrub(t){
  const o=t;
@@ -255,7 +293,7 @@ async function askAI(prompt){
 }
 const aiReady=()=>!!(CFG.aiUrl||sample);
 
-const S={step:'home',qi:0,ans:{},x:new Set(),lastSay:'',services:[]};
+const S={step:'home',qi:0,ans:{},x:new Set(),lastSay:'',services:[],said:''};
 let tts=null,dict=null,sample=null,dl=null,busy=false;
 const inClaude=!!(window.claude&&window.claude.use);
 function micDenied(){mic.classList.remove('on');mic.hidden=true;toast('마이크를 쓸 수 없어요. 버튼이나 글로 답해 주세요.')}
@@ -322,7 +360,7 @@ function dots(n){$('#dots').innerHTML=Q.map((_,i)=>`<i class="${i<n?'on':''}"></
 function setStep(step,crumb){S.step=step;$('#crumb').textContent=crumb;$('#talk').hidden=step!=='q';body.scrollTop=0;idle()}
 
 function home(){
- stopVoice();S.qi=0;S.ans={};S.x=new Set();S.services=[];
+ stopVoice();S.qi=0;S.ans={};S.x=new Set();S.services=[];S.said='';
  setStep('home','처음 화면');dots(0);
  $('.org span').textContent=CFG.org;$('#say').textContent='안녕하세요! 받을 수 있는 복지 서비스를 쉽게 찾아 드릴게요.';S.lastSay=$('#say').textContent;
  const st=stats(),rows=[...SV.map(s=>[s.n,st[s.id]||0]),['담당 복지플래너 안내',st.planner||0]].sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...rows.map(r=>r[1]));
@@ -388,7 +426,7 @@ function pick(ks,fromTap){
 async function understand(text){
  if(busy||S.step!=='q')return;
  text=text.trim();if(!text)return;
- const sc=scrub(text);text=sc.text;
+ const sc=scrub(text);text=sc.text;S.said+=' '+text;
  const q=Q[S.qi];$('#heard').textContent='들은 말: '+text+(sc.hit?'  · 개인 정보로 보이는 부분은 지웠어요.':'');
  let ks=[];
  if(q.id==='age'){const m=text.match(/\d+/);if(m){const n=+m[0];ks=[n>=65?2:n>=35?1:0]}}
@@ -424,8 +462,8 @@ mic.onclick=()=>{
 };
 
 function finish(){
- const p={need:S.ans.need,age:S.ans.age,house:S.ans.house,inc:S.ans.inc,x:S.x};
- let list=SV.map(s=>({s,sc:s.f(p)})).filter(r=>r.sc>=3).sort((a,b)=>b.sc-a.sc||a.s.w-b.s.w).slice(0,4).map(r=>r.s);
+ const p={need:S.ans.need,age:S.ans.age,house:S.ans.house,inc:S.ans.inc,x:S.x,said:S.said};S.said='';
+ let list=SV.map(s=>({s,sc:score(s,p)})).filter(r=>r.sc>=3).sort((a,b)=>b.sc-a.sc||a.s.w-b.s.w).slice(0,4).map(r=>r.s);
  S.ans={};S.x=new Set();
  if(!list.length){aptStep(true);return}
  S.services=list;
@@ -549,20 +587,37 @@ function pinScreen(){
  $('#pinI').focus();$('#quit').onclick=home;
  $('#pinF').onsubmit=e=>{e.preventDefault();if($('#pinI').value===String(CFG.pin))admin(clone(CFG));else{toast('비밀번호가 맞지 않아요.');$('#pinI').value=''}};
 }
-function admin(D,msg=''){
+let svOpen=new Set();
+function svEdit(s,i){
+ const f=(lab,key,area)=>`<label class="lab">${lab} ${area?`<textarea data-sv="${i}" data-f="${key}">${esc(s[key])}</textarea>`:`<input data-sv="${i}" data-f="${key}" value="${esc(s[key])}">`}</label>`;
+ const ws=[...CFG_EDIT.wins].sort((a,b)=>a.n-b.n),has=ws.some(w=>+w.n===+s.w);
+ return `<details class="sv" data-id="${esc(s.id)}"${svOpen.has(s.id)?' open':''}><summary><span class="badge">${esc(s.w)}</span><span class="svn">${esc(s.n||'(이름 없음)')}</span><small>${kws(s).length?'핵심어 있음':''}</small></summary>
+ ${f('서비스 이름','n')}
+ ${f('쉬운 설명','d',1)}
+ ${f('준비물','b')}
+ <label class="lab">안내할 창구 <select data-sv="${i}" data-f="w">${has?'':`<option value="${esc(s.w)}" selected>${esc(s.w)}번 (창구 목록에 없음)</option>`}${ws.map(w=>`<option value="${w.n}"${+w.n===+s.w?' selected':''}>${w.n}번 ${esc(w.name)}</option>`).join('')}</select></label>
+ ${f('핵심어','k')}
+ <p class="note">핵심어: 주민이 이 말을 하면 이 서비스를 안내해요. 쉼표로 나눠 적어요. 예: 틀니, 임플란트</p>
+ ${RG.map(([g,lab,opts])=>`<fieldset><legend>${lab}</legend><div class="chips">${opts.map(o=>`<label><input type="checkbox" data-sv="${i}" data-g="${g}" value="${o.v}"${s.r[g].includes(o.v)?' checked':''}>${esc(o.l)}</label>`).join('')}</div></fieldset>`).join('')}
+ <p class="note">고르지 않은 칸은 "누구나"로 봐요. 같은 칸에서 여러 개 고르면 그중 하나만 맞아도 돼요.</p>
+ <div class="row"><button class="del" type="button" data-svdel="${i}">이 서비스 삭제</button></div></details>`;
+}
+let CFG_EDIT=null;
+function admin(D,msg='',keep=false){
+ const top=body.scrollTop;CFG_EDIT=D;
  setStep('admin','직원 설정');
  const inp=(sec,i,f,v,cls='')=>`<input class="${cls}" data-s="${sec}" data-i="${i}" data-f="${f}" value="${esc(v??'')}"${cls==='n'?' inputmode="numeric"':''}>`;
  body.innerHTML=`<div class="adm"><h1>직원 설정</h1>
- <p class="lead">인사이동으로 창구나 담당이 바뀌면 여기서 고치고 저장을 눌러 주세요. 이 기기에 저장돼요.</p>${msg}
+ <p class="lead">인사이동으로 창구나 담당이 바뀌거나 복지 서비스가 새로 생기면 여기서 고치고 저장을 눌러 주세요. 이 기기에 저장돼요.</p>${msg}
  <section><h2>창구</h2><div class="scroll"><table><thead><tr><th>번호</th><th>창구 이름</th><th>하는 일</th><th></th></tr></thead><tbody>
  ${D.wins.map((w,i)=>`<tr><td>${inp('wins',i,'n',w.n,'n')}</td><td>${inp('wins',i,'name',w.name)}</td><td>${inp('wins',i,'job',w.job)}</td><td><button class="del" type="button" data-del="wins" data-i="${i}">삭제</button></td></tr>`).join('')}
  </tbody></table></div><button class="ghost" type="button" data-add="wins">창구 추가</button></section>
  <section><h2>아파트 단지·동별 담당 복지플래너</h2><p class="note">동은 쉼표로 나눠 적어 주세요. 예: 101동, 102동</p><div class="scroll"><table><thead><tr><th>단지 이름</th><th>동</th><th>창구</th><th></th></tr></thead><tbody>
  ${D.apts.map((a,i)=>`<tr><td>${inp('apts',i,'apt',a.apt)}</td><td>${inp('apts',i,'dongs',a.dongs)}</td><td>${inp('apts',i,'w',a.w,'n')}</td><td><button class="del" type="button" data-del="apts" data-i="${i}">삭제</button></td></tr>`).join('')}
  </tbody></table></div><button class="ghost" type="button" data-add="apts">줄 추가</button></section>
- <section><h2>서비스별 창구</h2><div class="scroll"><table><thead><tr><th>서비스</th><th>창구</th></tr></thead><tbody>
- ${SV.map(s=>`<tr><td>${esc(s.n)}</td><td>${inp('svc',0,s.id,D.svcWin[s.id]??s.w0,'n')}</td></tr>`).join('')}
- </tbody></table></div></section>
+ <section><h2>복지 서비스</h2><p class="note">이름을 누르면 펼쳐져요. 고친 뒤 맨 아래 저장을 눌러 주세요. 대상 조건을 하나도 고르지 않으면 누구에게나 안내돼요.</p>
+ ${D.svcs.map((s,i)=>svEdit(s,i)).join('')}
+ <button class="ghost" type="button" id="svAdd">서비스 추가</button></section>
  <section><h2>기본 정보</h2>
  <label class="lab">센터 이름 ${inp('top',0,'org',D.org)}</label>
  <label class="lab">문의 전화 ${inp('top',0,'phone',D.phone)}</label>
@@ -570,10 +625,20 @@ function admin(D,msg=''){
  <label class="lab">AI 연결 주소 ${inp('top',0,'aiUrl',D.aiUrl)}</label>
  <p class="note">AI 연결 주소는 비워 두면 기본 AI를 써요. 다른 AI 플랫폼으로 바꿀 때 개발 담당자가 넣어요.</p></section>
  <div class="row"><button class="big" id="save" type="button">저장</button><button class="ghost" id="exp" type="button">설정 파일 저장</button><label class="ghost" style="display:inline-flex;align-items:center;cursor:pointer">설정 파일 불러오기<input id="imp" type="file" accept=".json,application/json" hidden></label><button class="ghost" id="reset" type="button">처음 값으로</button><button class="ghost" id="quit" type="button">닫기</button></div></div>`;
+ if(keep)body.scrollTop=top;
  body.querySelectorAll('input[data-s]').forEach(el=>el.oninput=()=>{const {s,i,f}=el.dataset,v=el.value;
-  if(s==='top')D[f]=v;else if(s==='svc')D.svcWin[f]=v;else D[s][+i][f]=v});
- body.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{D[b.dataset.del].splice(+b.dataset.i,1);admin(D)});
- body.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{b.dataset.add==='wins'?D.wins.push({n:(Math.max(0,...D.wins.map(w=>+w.n||0))+1),name:'',job:''}):D.apts.push({apt:'',dongs:'',w:''});admin(D)});
+  if(s==='top')D[f]=v;else D[s][+i][f]=v});
+ body.querySelectorAll('[data-sv]').forEach(el=>{const s=D.svcs[+el.dataset.sv];
+  if(el.dataset.g)el.onchange=()=>{const r=s.r[el.dataset.g];el.checked?r.push(el.value):r.splice(r.indexOf(el.value),1)};
+  else el.oninput=el.onchange=()=>{s[el.dataset.f]=el.value;if(el.dataset.f==='n'){const t=el.closest('details').querySelector('.svn');t.textContent=el.value||'(이름 없음)'}if(el.dataset.f==='w')el.closest('details').querySelector('.badge').textContent=el.value}});
+ body.querySelectorAll('details.sv').forEach(d=>d.ontoggle=()=>{d.open?svOpen.add(d.dataset.id):svOpen.delete(d.dataset.id)});
+ body.querySelectorAll('[data-svdel]').forEach(b=>b.onclick=()=>{
+  if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='한 번 더 누르면 삭제';return}
+  D.svcs.splice(+b.dataset.svdel,1);admin(D,'',true)});
+ $('#svAdd').onclick=()=>{const id='u'+Date.now().toString(36);D.svcs.push({id,n:'',d:'',b:'신분증',w:(D.wins[0]||{n:1}).n,r:normR(),k:''});svOpen.add(id);admin(D,'',true);
+  const el=body.querySelector(`details[data-id="${id}"] input`);if(el){el.scrollIntoView({block:'center'});el.focus()}};
+ body.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{D[b.dataset.del].splice(+b.dataset.i,1);admin(D,'',true)});
+ body.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{b.dataset.add==='wins'?D.wins.push({n:(Math.max(0,...D.wins.map(w=>+w.n||0))+1),name:'',job:''}):D.apts.push({apt:'',dongs:'',w:''});admin(D,'',true)});
  $('#quit').onclick=home;
  $('#reset').onclick=()=>admin(Object.assign(clone(DEF),{pin:D.pin}),'<p class="note">처음 값을 불러왔어요. 저장을 눌러야 적용돼요.</p>');
  $('#save').onclick=()=>{
@@ -582,10 +647,14 @@ function admin(D,msg=''){
   if(new Set(nums).size!==nums.length)err.push('같은 창구 번호가 두 번 있어요.');
   D.apts=D.apts.filter(a=>String(a.apt).trim()||String(a.dongs).trim());
   D.apts.forEach(a=>{if(!nums.includes(+a.w))err.push(`${a.apt||'단지'}의 창구 ${a.w||'(빈칸)'}번이 창구 목록에 없어요.`)});
-  SV.forEach(s=>{const v=+(D.svcWin[s.id]??s.w0);if(!nums.includes(v))err.push(`${s.n}의 창구 ${v}번이 창구 목록에 없어요.`)});
+  D.svcs=D.svcs.filter(s=>[s.n,s.d,s.k].some(v=>String(v).trim()));
+  D.svcs.forEach((s,i)=>{const nm=String(s.n).trim()||`${i+1}번째 서비스`;
+   if(!String(s.n).trim())err.push(`${nm}의 이름을 적어 주세요.`);
+   if(!nums.includes(+s.w))err.push(`${nm}의 창구 ${s.w||'(빈칸)'}번이 창구 목록에 없어요.`)});
+  if(!D.svcs.length)err.push('복지 서비스가 하나는 있어야 해요.');
   if(!String(D.pin).trim())err.push('비밀번호를 비워 둘 수 없어요.');
   if(err.length){admin(D,`<p class="err">${err.map(esc).join('<br>')}</p>`);return}
-  D.wins.forEach(w=>w.n=+w.n);D.apts.forEach(a=>a.w=+a.w);
+  D.wins.forEach(w=>w.n=+w.n);D.apts.forEach(a=>a.w=+a.w);D.svcs.forEach(s=>{s.w=+s.w;s.n=String(s.n).trim();s.r=normR(s.r)});D.svcWin={};
   CFG=clone(D);applyCfg();try{localStorage.setItem('wk-cfg',JSON.stringify(CFG))}catch(e){}
   admin(D,'<p class="note"><b>저장했어요.</b> 다음 안내부터 바로 적용돼요.</p>');
  };
@@ -593,7 +662,7 @@ function admin(D,msg=''){
   if(dl){try{await dl.save({filename:'복지안내_설정.json',data})}catch(e){}return}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download='복지안내_설정.json';a.click();};
  $('#imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;
-  try{const c=JSON.parse(await f.text());if(!Array.isArray(c.wins))throw 0;admin(Object.assign(clone(DEF),c,{pin:D.pin}),'<p class="note">설정 파일을 불러왔어요. 저장을 눌러야 적용돼요.</p>')}
+  try{const c=JSON.parse(await f.text());if(!Array.isArray(c.wins))throw 0;admin(Object.assign(clone(DEF),c,{pin:D.pin,svcs:loadSvcs(c),svcWin:{}}),'<p class="note">설정 파일을 불러왔어요. 저장을 눌러야 적용돼요.</p>')}
   catch(err){toast('설정 파일을 읽지 못했어요.')}};
 }
 
