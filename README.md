@@ -12,4 +12,4 @@
 
 - 설치·사용법: [relay/사용설명서.md](relay/사용설명서.md)
 - 윈도우 설치 묶음 만들기: `bash relay/build.sh` → `relay/dist/welfare-kiosk-relay.zip`
-- AI 회사 바꾸기: `settings.ini` 의 `provider`(openai, anthropic, gemini, compatible, passthrough)와 `model`, `api_key`
+- 기본 AI: 제미나이 `gemini-3.1-flash-lite` (Google AI Studio 결제 단계 키). 바꾸기: `settings.ini` 의 `provider`(gemini, openai, anthropic, compatible, passthrough)와 `model`, `api_key`

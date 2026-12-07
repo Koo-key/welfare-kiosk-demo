@@ -63,7 +63,7 @@ var (
 func settingsPath() string { return filepath.Join(baseDir, "settings.ini") }
 
 func parseSettings(b []byte) Settings {
-	s := Settings{Provider: "openai", Model: "gpt-6-luna", DailyLimit: 300, PerMinuteLimit: 20,
+	s := Settings{Provider: "gemini", Model: "gemini-3.1-flash-lite", DailyLimit: 300, PerMinuteLimit: 20,
 		Timeout: 10 * time.Second, Port: 8787, ReasoningEffort: ""}
 	b = bytes.TrimPrefix(b, []byte{0xEF, 0xBB, 0xBF}) // 메모장 BOM
 	sc := bufio.NewScanner(bytes.NewReader(b))
@@ -253,7 +253,18 @@ func postJSON(url string, headers map[string]string, body any, timeout time.Dura
 		if len(msg) > 300 {
 			msg = msg[:300]
 		}
-		return nil, fmt.Errorf("AI 회사 응답 %d: %s", resp.StatusCode, msg)
+		hint := ""
+		switch resp.StatusCode {
+		case 401, 403:
+			hint = " (API 키를 확인하세요)"
+		case 402:
+			hint = " (선불 잔액이 없어요. 충전하세요)"
+		case 404:
+			hint = " (모델 이름을 확인하세요)"
+		case 429:
+			hint = " (AI 회사 쪽 사용 한도에 걸렸어요)"
+		}
+		return nil, fmt.Errorf("AI 회사 응답 %d%s: %s", resp.StatusCode, hint, msg)
 	}
 	return out, nil
 }
@@ -280,7 +291,7 @@ func callProvider(s Settings, prompt string) (string, error) {
 				{"role": "user", "content": prompt},
 			},
 		}
-		if s.ReasoningEffort != "" && s.Provider == "openai" {
+		if s.ReasoningEffort != "" && (s.Provider == "openai" || s.Provider == "gemini") {
 			body["reasoning_effort"] = s.ReasoningEffort
 		}
 		out, err := postJSON(url, map[string]string{"Authorization": "Bearer " + s.APIKey}, body, s.Timeout)

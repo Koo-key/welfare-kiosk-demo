@@ -11,7 +11,7 @@ cp settings.example.ini windows/install.bat windows/install.ps1 windows/start-ki
 python3 tools/md2html.py 사용설명서.md "$out/사용설명서.html"
 # settings.example.ini 는 윈도우 메모장용 줄바꿈으로
 python3 -c "import sys;p=sys.argv[1];s=open(p,encoding='utf-8').read().replace('\r\n','\n');open(p,'w',encoding='utf-8',newline='').write(s.replace('\n','\r\n'))" "$out/settings.example.ini"
-grep -rIl "sk-[A-Za-z0-9]\{20,\}" "$out" && { echo "키로 보이는 글자가 들어 있어요. 중단"; exit 1; } || true
+grep -rIlE "sk-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}" "$out" && { echo "키로 보이는 글자가 들어 있어요. 중단"; exit 1; } || true
 (cd dist && python3 -c "
 import zipfile,os
 z=zipfile.ZipFile('welfare-kiosk-relay.zip','w',zipfile.ZIP_DEFLATED)
