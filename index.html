@@ -8,12 +8,12 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;700&display=swap">
 <style>
 /* VOICE everyday and kind: a patient clerk talking to an older resident, big words, one thing at a time
-   IDEA the welfare counter at a 동 주민센터: a friendly staff character in a yellow vest, numbered counter signs, a printed slip
-   PICTURE the character on a cobalt field, mouth moving with each syllable; at the end a thermal-paper slip with a floor map and the counter number
-   COLOUR cobalt #1d4ed8 field, white panel, counter-sign yellow #ffd23f for numbers and choices; night keeps cobalt deeper
+   IDEA the welfare counter at a 동 주민센터: a friendly staff character in a neutral vest, numbered counter signs, a printed slip
+   PICTURE the character on a calm field (staff pick the colour; no party colours), mouth moving with each syllable; at the end a thermal-paper slip with a floor map and the counter number
+   COLOUR one staff-chosen neutral colour (default teal #1f5c5a) for field, buttons and choices; ink and tints computed for contrast
    TYPE Do Hyeon (signage lettering) for titles and numbers + Noto Sans KR at 20px for reading
    LAYOUT laptop: character field left 40%, conversation panel right; phone: character band on top, panel below */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f131d);--ink:light-dark(#121624,#eef1f8);--mute:light-dark(#4a5168,#a9b1c7);--soft:light-dark(#eef2ff,#1a2134);--line:light-dark(#c6d0ef,#2e3854);--blue:light-dark(#1d4ed8,#163aa6);--blueInk:light-dark(#1d4ed8,#9db6ff);--sun:#ffd23f;--sunInk:#2a2100}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f131d);--ink:light-dark(#121624,#eef1f8);--mute:light-dark(#4a5168,#a9b1c7);--soft:light-dark(#e9efee,#17262a);--line:light-dark(#bfd0ce,#2b4144);--blue:light-dark(#1f5c5a,#174543);--stageInk:#fff;--whoInk:#1f5c5a;--blueInk:light-dark(#1f5c5a,#7cc4bf);--sun:#1f5c5a;--sunInk:#fff}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -22,7 +22,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.55 "Noto Sans KR
 h1,h2,.num{font-family:"Do Hyeon","Noto Sans KR",sans-serif;font-weight:400;letter-spacing:-.01em;line-height:1.1}
 button,input{font:inherit;color:inherit}
 .app{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);height:100%}
-.stage{background:var(--blue);color:#fff;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:20px max(3vw,16px);position:relative;overflow:hidden}
+.stage{background:var(--blue);color:var(--stageInk);display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:20px max(3vw,16px);position:relative;overflow:hidden}
 .org{font-size:17px;opacity:.9;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .char{display:grid;place-items:end center;min-height:0}
 .char svg{width:min(100%,380px);height:100%;max-height:440px}
@@ -31,8 +31,8 @@ button,input{font:inherit;color:inherit}
 .charImg img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center bottom}
 .bubble{background:#fff;color:#121624;border-radius:22px;padding:18px 22px;font-size:22px;line-height:1.45;position:relative;min-height:3.4em;box-shadow:0 2px 0 #0002}
 .bubble::before{content:"";position:absolute;left:50%;top:-14px;border:14px solid transparent;border-top:0;border-bottom-color:#fff;transform:translateX(-50%)}
-.bubble .who{display:block;font-size:15px;color:#1d4ed8;font-weight:700;margin-bottom:2px}
-.replay{margin-top:10px;background:none;border:2px solid #fff8;color:#fff;border-radius:999px;padding:6px 16px;font-size:17px;cursor:pointer;min-height:44px}
+.bubble .who{display:block;font-size:15px;color:var(--whoInk);font-weight:700;margin-bottom:2px}
+.replay{margin-top:10px;background:none;border:2px solid color-mix(in srgb,var(--stageInk) 55%,transparent);color:var(--stageInk);border-radius:999px;padding:6px 16px;font-size:17px;cursor:pointer;min-height:44px}
 .panel{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px max(3vw,16px);border-bottom:1px solid var(--line);flex-wrap:wrap}
 .dots{display:flex;gap:8px}
@@ -48,13 +48,13 @@ h2{font-size:30px;margin:0 0 10px}
 .opt span{font-size:17px;color:var(--mute)}
 .opt:hover{border-color:var(--blueInk)}
 .opt[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:var(--sunInk)}
-.opt[aria-pressed=true] span{color:#4a3d00}
+.opt[aria-pressed=true] span{color:var(--sunInk);opacity:.85}
 .big{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:72px;padding:0 34px;border-radius:999px;border:0;background:var(--sun);color:var(--sunInk);font-family:"Do Hyeon",sans-serif;font-size:30px;cursor:pointer}
 .ghost{min-height:56px;padding:0 22px;border-radius:999px;border:2px solid var(--line);background:none;cursor:pointer;font-size:19px}
-button:focus-visible,input:focus-visible,summary:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:4px solid var(--blueInk);outline-offset:3px}
 .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 .talk{border-top:1px solid var(--line);padding:12px max(3vw,16px);display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--bg)}
-.mic{width:76px;height:76px;border-radius:50%;border:0;background:var(--blue);color:#fff;cursor:pointer;display:grid;place-items:center;flex:none}
+.mic{width:76px;height:76px;border-radius:50%;border:0;background:var(--blue);color:var(--stageInk);cursor:pointer;display:grid;place-items:center;flex:none}
 .mic.on{background:#e11d48;animation:pulse 1.2s infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 12px #e11d4833}}
 .talk form{flex:1;display:flex;gap:8px;min-width:240px}
@@ -127,6 +127,14 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:4px solid
 .quick{margin:28px 0 0;padding:18px 20px;border:2px solid var(--line);border-radius:18px}
 .quick h2{font-size:26px}
 .quick p{margin:0 0 12px}
+.consent.info div{grid-template-columns:5.5em minmax(0,1fr)}
+.adm h3{font-size:20px;margin:16px 0 4px}
+.adm .sv select{width:100%}
+.adm .swatches{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.adm .swatches button,.adm .swc{display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:0 16px 0 8px;border:2px solid var(--line);border-radius:26px;background:none;cursor:pointer;font-size:16px}
+.adm .swatches button[aria-pressed=true]{border-color:var(--blueInk);font-weight:700;box-shadow:0 0 0 2px var(--blueInk)}
+.adm .swatches i{width:34px;height:34px;border-radius:50%;border:1px solid #0003;flex:none}
+.adm .swc{padding-left:16px}.adm .swc input{width:44px;height:34px;min-height:0;padding:0;border:0;background:none}
 .adm .chSlots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:0 0 12px}
 .adm .chSlot{border:2px solid var(--line);border-radius:14px;padding:10px;display:grid;gap:6px;align-content:start}
 .adm .chSlot small{color:var(--mute);font-size:14px;overflow-wrap:anywhere}
@@ -175,10 +183,10 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
     <ellipse cx="150" cy="350" rx="100" ry="10" fill="#0003"/>
     <g id="bob">
      <path d="M52 360C52 275 95 246 150 246s98 29 98 114Z" fill="#f4f6fb"/>
-     <path d="M70 360C72 290 98 262 126 254l24 46 24-46c28 8 54 36 56 106Z" fill="#ffd23f"/>
-     <path d="M126 254l24 46 24-46" fill="none" stroke="#e5b800" stroke-width="3"/>
-     <rect x="176" y="300" width="38" height="22" rx="5" fill="#fff" stroke="#e5b800" stroke-width="2"/>
-     <rect x="183" y="308" width="24" height="5" rx="2" fill="#1d4ed8"/>
+     <path d="M70 360C72 290 98 262 126 254l24 46 24-46c28 8 54 36 56 106Z" fill="#e3d8c3"/>
+     <path d="M126 254l24 46 24-46" fill="none" stroke="#c2b08c" stroke-width="3"/>
+     <rect x="176" y="300" width="38" height="22" rx="5" fill="#fff" stroke="#c2b08c" stroke-width="2"/>
+     <rect x="183" y="308" width="24" height="5" rx="2" fill="#6b7280"/>
      <rect x="136" y="220" width="28" height="36" fill="#f0c39d"/>
      <circle cx="60" cy="152" r="17" fill="#f6cdaa"/><circle cx="240" cy="152" r="17" fill="#f6cdaa"/>
      <circle cx="150" cy="142" r="92" fill="#ffdcbf"/>
@@ -220,7 +228,18 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 /* ---------- 직원 설정: 창구·담당이 바뀌면 화면의 "직원 설정"에서 고칩니다 (이 기기에 저장) ---------- */
 const DEF={org:'○○동 행정복지센터',phone:'보건복지상담센터 129',pin:'1234',aiUrl:'',
  wins:[{n:1,name:'복지 상담',job:'기초생활보장, 긴급복지, 의료비 상담'},{n:2,name:'어르신·장애인',job:'기초연금, 돌봄, 장애인 지원'},{n:3,name:'아이·출산',job:'부모급여, 아동수당, 출산 지원'},{n:4,name:'일자리·청년',job:'노인일자리, 취업 지원, 청년 월세'},{n:5,name:'바우처·감면',job:'에너지바우처, 문화누리카드, 각종 감면'},{n:6,name:'복지플래너 1',job:'햇살마을 1단지, 주택가 1~5통 담당'},{n:7,name:'복지플래너 2',job:'햇살마을 2단지, 푸른숲아파트, 주택가 6~10통 담당'}],
- svcWin:{},map:null,char:null,
+ svcWin:{},map:null,char:null,color:'#1f5c5a',
+ orgs:[
+  {id:'o1',name:'강서구보건소',place:'(주소 확인 필요)',phone:'(대표 전화 확인 필요)',hours:'평일 9:00~18:00 (확인 필요)',
+   depts:[{floor:'(층 확인)',name:'건강증진과(예시)',phone:'(확인 필요)'},{floor:'(층 확인)',name:'감염병관리과(예시)',phone:'(확인 필요)'}],
+   progs:[{n:'금연 클리닉',d:'담배를 끊도록 상담과 금연 보조제를 도와줘요.',dept:'건강증진과(예시)',k:'금연, 담배, 흡연, 담배 끊'},
+    {n:'예방접종',d:'독감 등 예방접종을 맞을 수 있어요.',dept:'감염병관리과(예시)',k:'예방접종, 접종, 독감, 백신, 주사'},
+    {n:'치매 조기 검진',d:'기억력이 걱정될 때 검사를 받아 볼 수 있어요.',dept:'건강증진과(예시)',k:'치매, 기억력, 깜빡, 건망증'}]},
+  {id:'o2',name:'강서구청',place:'(주소 확인 필요)',phone:'(대표 전화 확인 필요)',hours:'평일 9:00~18:00 (확인 필요)',
+   depts:[{floor:'(층 확인)',name:'민원여권과(예시)',phone:'(확인 필요)'},{floor:'(층 확인)',name:'주차관리과(예시)',phone:'(확인 필요)'},{floor:'(층 확인)',name:'건축과(예시)',phone:'(확인 필요)'}],
+   progs:[{n:'여권 발급',d:'여권을 새로 만들거나 다시 만들어요.',dept:'민원여권과(예시)',k:'여권, 해외, 출국, 외국'},
+    {n:'주정차 위반 과태료',d:'주차 위반 딱지와 과태료를 문의해요.',dept:'주차관리과(예시)',k:'과태료, 주차, 딱지, 주정차, 견인'},
+    {n:'건축 허가·신고',d:'집을 짓거나 고칠 때 허가와 신고를 해요.',dept:'건축과(예시)',k:'건축, 허가, 증축, 신축, 용도변경'}]}],
  apts:[{apt:'햇살마을 1단지',dongs:'101동, 102동, 103동, 104동, 105동',w:6},{apt:'햇살마을 2단지',dongs:'201동, 202동, 203동',w:7},{apt:'푸른숲아파트',dongs:'1동, 2동, 3동, 4동',w:7},{apt:'아파트가 아니에요 (주택·빌라)',dongs:'1~5통',w:6},{apt:'아파트가 아니에요 (주택·빌라)',dongs:'6~10통',w:7}]};
 const clone=o=>JSON.parse(JSON.stringify(o));
 let CFG=clone(DEF);
@@ -295,7 +314,7 @@ const kws=s=>String(s.k||'').split(/[,，]/).map(w=>w.trim()).filter(Boolean);
 let SV=[],kwReady=false;
 function applyCfg(){
  SV=CFG.svcs.map(c=>{const b=SV0.find(s=>s.id===c.id),fixed=b&&sameR(c.r,R0[c.id]);return Object.assign({},c,{w:+c.w,f:fixed?b.f:null})});
- if(kwReady)SV.forEach(s=>kws(s).forEach(w=>KW.add(w)));
+ if(kwReady){SV.forEach(s=>kws(s).forEach(w=>KW.add(w)));(CFG.orgs||[]).forEach(o=>(o.progs||[]).forEach(p=>String(p.k||'').split(/[,，]/).map(w=>w.trim()).filter(Boolean).forEach(w=>KW.add(w))))}
 }
 const pass=(r,p,kw)=>['age','house','inc'].every(g=>!r[g].length||r[g].includes(p[g]))&&(!r.x.length||r.x.some(v=>p.x.has(v)))&&(kw||!r.need.length||p.need==='any'||r.need.includes(p.need));
 function score(s,p){
@@ -407,7 +426,7 @@ function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';cl
 /* ---------- 화면 ---------- */
 const body=$('#body');
 function dots(n){$('#dots').innerHTML=Q.map((_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}
-function setStep(step,crumb){S.step=step;$('#crumb').textContent=crumb;$('#talk').hidden=!['q','home','apt'].includes(step);body.scrollTop=0;idle()}
+function setStep(step,crumb){S.step=step;$('#crumb').textContent=crumb;$('#talk').hidden=!['q','home','apt','find'].includes(step);body.scrollTop=0;idle()}
 
 function home(){
  stopVoice();S.qi=0;S.ans={};S.x=new Set();S.services=[];S.said='';S.sess=null;S.aptCtx=null;S.pickC=null;
@@ -418,13 +437,14 @@ function home(){
  <ol class="steps"><li><span class="num">1</span>개인정보 이용에 동의해요</li><li><span class="num">2</span>도우미의 질문에 말이나 버튼으로 답해요</li><li><span class="num">3</span>창구 번호와 약도가 담긴 안내지를 받아요</li></ol>
  <button class="big" id="go" type="button">시작하기</button>
  <div class="quick"><h2>담당 복지플래너 창구만 찾으세요?</h2>
- <p>아래 마이크를 누르고 <b>"${esc(exAddr())}"</b>처럼 말씀하시면 바로 알려 드려요. 아파트 이름이나 동 번호만 말씀하셔도 돼요.</p>
- <button class="ghost" id="byHome" type="button">단지와 동을 눌러서 찾기</button>
+ <p>아래 마이크를 누르고 <b>"${esc(exAddr())}"</b>처럼 말씀하시면 바로 알려 드려요. 아파트 이름이나 동 번호만 말씀하셔도 돼요. "금연 상담", "여권"처럼 찾는 업무를 말씀하시면 보건소·구청 업무도 찾아 드려요.</p>
+ <div class="row"><button class="ghost" id="byHome" type="button">단지와 동을 눌러서 찾기</button><button class="ghost" id="byOrg" type="button">보건소·구청 업무 찾기</button></div>
  <p class="note" style="margin-top:10px">호수는 말씀하지 않으셔도 돼요. 말씀하셔도 바로 지우고, 단지와 동은 창구를 찾는 데만 써요.${!inClaude&&(window.SpeechRecognition||window.webkitSpeechRecognition)?' 목소리는 브라우저의 음성 인식(구글)을 거쳐 글자로 바뀌어요.':''}</p></div>
  <p class="note" style="margin-top:22px">센터 이름, 창구 배치, 단지 이름, 서비스 조건은 데모용 예시입니다. 대화 내용은 저장하지 않습니다.</p>
  <button class="ghost" id="adm" type="button" style="margin-top:8px">직원 설정</button>`;
  $('#adm').onclick=pinScreen;
  $('#heard').textContent='';
+ $('#byOrg').onclick=()=>{S.sess={done:0,print:0,mode:{touch:1}};track('start');track('h',new Date().getHours());track('mode','touch');findScreen()};
  $('#byHome').onclick=()=>{S.sess={done:0,print:0,mode:{touch:1}};track('start');track('h',new Date().getHours());track('mode','touch');aptStep(false)};
  $('#go').onclick=()=>{S.sess={done:0,print:0,mode:{}};track('start');track('h',new Date().getHours());consent()};
 }
@@ -471,14 +491,15 @@ function pick(ks,fromTap){
  }
  const o=q.o[ks[0]];S.ans[q.id]=o.v;
  body.querySelectorAll('.opt').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.k===ks[0]));
- setTimeout(()=>S.qi+1<Q.length?ask(S.qi+1,o.a):finish(),250);
+ setTimeout(()=>{if(S.step!=='q'||Q[S.qi]!==q)return;S.qi+1<Q.length?ask(S.qi+1,o.a):finish()},250);
 }
 
 /* 말·글 답변 해석: 핵심어 → 숫자(나이) → AI */
 async function understand(text,src){
  if(!busy&&(S.step==='home'||S.step==='apt')&&text.trim()){useMode(src||'text');
-  if(!findGo(text))say(S.step==='home'?'죄송해요, 사시는 곳을 찾지 못했어요. 아파트 이름이나 동 번호를 다시 말씀해 주세요. 다른 도움이 필요하시면 시작하기를 눌러 주세요.':'죄송해요, 잘 못 알아들었어요. 아래 버튼에서 골라 주시겠어요?');
+  if(!findGo(text)&&!(S.step==='home'&&await searchGo(text)))say(S.step==='home'?'죄송해요, 잘 찾지 못했어요. 사시는 아파트와 동, 또는 찾는 업무를 다시 말씀해 주세요. 다른 도움이 필요하시면 시작하기를 눌러 주세요.':'죄송해요, 잘 못 알아들었어요. 아래 버튼에서 골라 주시겠어요?');
   return}
+ if(!busy&&S.step==='find'&&text.trim()){useMode(src||'text');if(!await searchGo(text))say('죄송해요, 맞는 업무를 찾지 못했어요. 다르게 말씀해 주시거나 기관을 눌러 찾아 주세요.');return}
  if(busy||S.step!=='q')return;
  text=text.trim();if(!text)return;useMode(src||'text');
  const sc=scrub(text);text=sc.text;S.said+=' '+text;
@@ -626,6 +647,184 @@ function mapEd(D){
   const nx=T.slice(T.indexOf(mapSel)+1).concat(T).find(k=>!done(k));if(nx)mapSel=nx;mapEd(D)};
 }
 
+/* ---------- 다른 기관 업무 안내 ----------
+   CFG.orgs=[{id,name,place,phone,hours,depts:[{name,floor,phone}],progs:[{n,d,dept,k}]}]  (보건소·구청 등)
+   업무(progs)의 dept는 그 기관 부서·팀(depts)의 이름. 안내지에 "기관 층 부서 + 부서 전화"가 나옵니다.
+   주민이 말하거나 적은 말로 우리 센터 서비스와 다른 기관 사업을 함께 찾고,
+   다른 기관 사업이면 그 기관의 위치·연락처·운영 시간을 안내지로 뽑아 줍니다. */
+const splitK=k=>String(k||'').split(/[,，]/).map(w=>w.trim()).filter(Boolean);
+const nz=s=>String(s||'').replace(/\s+/g,'');
+const deptOf=(o,p)=>(o.depts||[]).find(d=>String(d.name).trim()===String(p.dept||'').trim())||null;
+const whereOf=(o,p)=>{const d=deptOf(o,p);return[o.name,d&&d.floor,d?d.name:p.dept].filter(x=>x&&String(x).trim()).join(' ')};
+function progList(){
+ const L=SV.map(s=>({kind:'svc',s,n:s.n,k:kws(s),d:s.d}));
+ (CFG.orgs||[]).forEach(o=>(o.progs||[]).forEach(p=>{if(String(p.n).trim())L.push({kind:'ext',o,p,n:p.n,k:splitK(p.k),d:p.d})}));
+ return L;
+}
+function searchProgs(text){
+ const T=nz(text);if(T.length<2)return[];
+ return progList().map(it=>{let sc=0;
+  it.k.forEach(w=>{const v=nz(w);if(v&&T.includes(v))sc+=v.length>=3?3:2});
+  const nm=nz(String(it.n).replace(/\(.*?\)/g,''));if(nm.length>=2&&T.includes(nm))sc+=4;
+  String(it.n).replace(/\(.*?\)/g,' ').split(/[\s·,]+/).filter(w=>w.length>=2&&!['지원','서비스','사업','안내','신청'].includes(w)).forEach(w=>{if(T.includes(w))sc+=1});
+  return{it,sc}}).filter(r=>r.sc>0).sort((a,b)=>b.sc-a.sc).slice(0,6).map(r=>r.it);
+}
+async function searchGo(raw){
+ let hits=searchProgs(raw);
+ if(!hits.length&&aiReady()){
+  const L=progList().slice(0,120),t=scrub(raw).text;
+  busy=true;$('#say').textContent='잠깐만요, 찾고 있어요…';startTalk('');
+  const r=await askAI(`주민센터 안내 키오스크입니다. 주민이 이렇게 말했습니다: "${t}"
+아래는 안내할 수 있는 업무 목록입니다.
+${L.map((it,i)=>`${i}) ${it.kind==='ext'?`[${it.o.name}] `:''}${it.n} - ${it.d||''}`).join('\n')}
+주민이 찾는 업무와 맞는 번호를 많아야 3개 고르세요. 맞는 게 없으면 빈 배열.
+JSON으로만 답하세요: {"index":[번호...]}`);
+  busy=false;endTalk();
+  hits=(r&&Array.isArray(r.index)?r.index:[]).map(Number).filter(i=>i>=0&&i<L.length).slice(0,3).map(i=>L[i]);
+ }
+ if(!hits.length)return false;
+ if(!S.sess){S.sess={done:0,print:0,mode:{}};track('start');track('h',new Date().getHours())}
+ if(hits.length===1){openHit(hits[0]);return true}
+ found(hits);return true;
+}
+function openHit(it){
+ if(it.kind==='svc'){const s=it.s;result([s],[s.w],`안내지를 준비했어요. ${s.w}번 창구로 가세요. 아래 버튼을 눌러 안내지를 받아 가세요.`,'업무 찾기');return}
+ extResult(it.o,it.p);
+}
+function found(hits){
+ setStep('find','업무 찾기');dots(0);$('#heard').textContent='';
+ body.innerHTML=`<h1>이 중에서 골라 주세요</h1><p class="lead">말씀하신 업무와 비슷한 것을 찾았어요.</p>
+ <div class="opts">${hits.map((it,i)=>`<button class="opt" type="button" data-i="${i}"><b>${esc(it.n)}</b><span>${it.kind==='ext'?esc(whereOf(it.o,it.p)):`우리 센터 ${it.s.w}번 창구`}</span></button>`).join('')}</div>
+ <div class="row" style="margin-top:22px"><button class="ghost" id="more" type="button">기관별로 보기</button><button class="ghost" id="quit" type="button">처음으로</button></div>`;
+ body.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{useMode('touch');openHit(hits[+b.dataset.i])});
+ $('#more').onclick=()=>findScreen();$('#quit').onclick=home;
+ say('말씀하신 업무와 비슷한 것을 찾았어요. 이 중에서 골라 주세요.');
+}
+function findScreen(oi){
+ setStep('find','다른 기관 업무 찾기');dots(0);$('#heard').textContent='';
+ const O=(CFG.orgs||[]).filter(o=>String(o.name).trim());
+ if(oi==null){
+  body.innerHTML=`<h1>찾는 업무를 말씀해 주세요</h1><p class="lead">아래 마이크를 누르고 "금연 상담", "여권 만들기"처럼 말씀하시면 우리 센터 업무와 보건소·구청 업무를 함께 찾아 드려요. 기관을 눌러서 찾아도 돼요.</p>
+  <div class="opts">${O.map((o,i)=>`<button class="opt" type="button" data-o="${i}"><b>${esc(o.name)}</b><span>${(o.progs||[]).filter(p=>String(p.n).trim()).length}가지 업무</span></button>`).join('')}</div>
+  <div class="row" style="margin-top:22px"><button class="ghost" id="quit" type="button">처음으로</button></div>`;
+  body.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{useMode('touch');findScreen(+b.dataset.o)});
+  $('#quit').onclick=home;
+  say('찾는 업무를 말씀해 주세요. 보건소나 구청 업무도 찾아 드려요.');return;
+ }
+ const o=O[oi],P=(o.progs||[]).filter(p=>String(p.n).trim());
+ body.innerHTML=`<h1>${esc(o.name)}</h1><p class="lead">찾는 업무를 눌러 주세요.</p>
+ <div class="opts">${P.map((p,i)=>`<button class="opt" type="button" data-p="${i}"><b>${esc(p.n)}</b>${p.d?`<span>${esc(p.d)}</span>`:''}</button>`).join('')}</div>
+ <div class="row" style="margin-top:22px"><button class="ghost" id="back" type="button">기관 다시 고르기</button><button class="ghost" id="quit" type="button">처음으로</button></div>`;
+ body.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{useMode('touch');extResult(o,P[+b.dataset.p])});
+ $('#back').onclick=()=>findScreen();$('#quit').onclick=home;
+ say(`${o.name} 업무예요. 찾는 업무를 눌러 주세요.`);
+}
+function extResult(o,p){
+ setStep('result','다른 기관 안내');dots(0);$('#heard').textContent='';
+ if(S.sess){if(!S.sess.done){S.sess.done=1;track('done')}track('route','다른 기관 안내');track('org',o.name);track('svc',`[${o.name}] ${p.n}`)}
+ S.slip=extSlip(o,p);
+ const row=(k,v)=>v&&String(v).trim()?`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`:'',dp=deptOf(o,p),tel=String(p.tel||'').trim()||(dp&&String(dp.phone).trim())||o.phone;
+ body.innerHTML=`<div class="result"><div>
+ <h1>이 업무는 ${esc(o.name)}에서 해요</h1><p class="lead">${esc(p.n)}${p.d?` · ${esc(p.d)}`:''}</p>
+ <div class="row" style="margin-bottom:18px"><button class="big" id="print" type="button">안내지 받기</button><button class="ghost" id="again" type="button">처음으로</button></div>
+ <dl class="consent info">${row('가실 곳',whereOf(o,p))}${row('전화',tel)}${row('주소',o.place)}${row('운영 시간',o.hours)}</dl>
+ <p class="note">가시기 전에 전화로 한 번 확인하시면 헛걸음을 줄일 수 있어요. 2분 동안 쓰지 않으면 처음 화면으로 돌아가요.</p>
+ </div><div class="paper">${S.slip}</div></div>`;
+ $('#again').onclick=home;$('#print').onclick=printSlip;
+ say(`${p.n}은 ${whereOf(o,p)}에서 해요. 위치와 연락처를 안내지에 적어 드릴게요. 아래 버튼을 눌러 안내지를 받아 가세요.`);
+}
+function extSlip(o,p){
+ const d=new Date(),pad=n=>String(n).padStart(2,'0'),when=`${d.getFullYear()}.${pad(d.getMonth()+1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+ const ln=(k,v)=>v&&String(v).trim()?`<div class="it"><b>${k}</b><div>${esc(v)}</div></div>`:'',dp=deptOf(o,p),tel=String(p.tel||'').trim()||(dp&&String(dp.phone).trim())||o.phone,dn=dp?dp.name:p.dept;
+ return `<div class="rc"><div class="h"><div>${esc(CFG.org)}</div><div class="t">다른 기관 안내지</div><div>${when}</div></div>
+ <div class="go"><span class="n" style="font-size:34px">➜</span><span><span>가실 곳</span><b>${esc(o.name)}</b><b>${esc([dp&&dp.floor,dn].filter(x=>x&&String(x).trim()).join(' '))}</b>${tel?`<span>☎ ${esc(tel)}</span>`:''}</span></div>
+ ${ln('업무',p.n+(p.d?` · ${p.d}`:''))}${ln('주소',o.place)}${ln('운영 시간',o.hours)}
+ <div class="f">이 업무는 우리 센터가 아닌 ${esc(o.name)}에서 해요.<br>가시기 전에 전화로 확인해 보세요.<br>${esc(CFG.phone)}</div></div>`;
+}
+/* 직원 설정: 다른 기관 편집 */
+let ogOpen=new Set();
+function orgEd(D){
+ const f=(i,k,lab,ph)=>`<label class="lab">${lab} <input data-og="${i}" data-of="${k}" value="${esc(D.orgs[i][k]??'')}"${ph?` placeholder="${esc(ph)}"`:''}></label>`;
+ return D.orgs.map((o,i)=>`<details class="sv" data-oid="${esc(o.id)}"${ogOpen.has(o.id)?' open':''}><summary><span class="svn">${esc(o.name||'(이름 없음)')}</span><small>${(o.progs||[]).length}가지 업무</small></summary>
+ ${f(i,'name','기관 이름','예: ○○구보건소')}${f(i,'place','주소','도로명 주소, 찾아가는 길')}${f(i,'phone','대표 전화','부서 전화가 없을 때 씀')}${f(i,'hours','운영 시간','예: 평일 9:00~18:00')}
+ <h3>부서·팀</h3><p class="note">층은 부서·팀마다 적어요. 전화는 업무마다 담당 전화를 적으면 그 번호가 먼저 나오고, 비어 있으면 부서·팀 전화, 그것도 없으면 대표 전화가 나와요. 담당자 이름은 적지 않아요(인사이동·개인정보).</p>
+ <div class="scroll"><table><thead><tr><th>층</th><th>부서·팀 이름</th><th>전화</th><th></th></tr></thead><tbody>
+ ${(o.depts||[]).map((d,j)=>`<tr><td><input class="n" data-dg="${i},${j}" data-df="floor" value="${esc(d.floor??'')}" placeholder="3층"></td><td><input data-dg="${i},${j}" data-df="name" value="${esc(d.name??'')}" placeholder="건강증진과"></td><td><input data-dg="${i},${j}" data-df="phone" value="${esc(d.phone??'')}"></td><td><button class="del" type="button" data-ddel="${i},${j}">삭제</button></td></tr>`).join('')}
+ </tbody></table></div><button class="ghost" type="button" data-dadd="${i}">부서·팀 추가</button>
+ <h3>업무</h3>
+ <div class="scroll"><table><thead><tr><th>업무 이름</th><th>쉬운 설명</th><th>담당 부서·팀</th><th>담당 전화</th><th>핵심어 (쉼표로)</th><th></th></tr></thead><tbody>
+ ${(o.progs||[]).map((p,j)=>{const names=(o.depts||[]).map(d=>String(d.name).trim()).filter(Boolean),has=!p.dept||names.includes(String(p.dept).trim());
+  return `<tr><td><input data-pg="${i},${j}" data-pf="n" value="${esc(p.n??'')}"></td><td><input data-pg="${i},${j}" data-pf="d" value="${esc(p.d??'')}"></td>
+  <td><select data-pg="${i},${j}" data-pf="dept"><option value="">(고르기)</option>${has?'':`<option selected value="${esc(p.dept)}">${esc(p.dept)} (목록에 없음)</option>`}${names.map(n=>`<option${n===String(p.dept).trim()?' selected':''}>${esc(n)}</option>`).join('')}</select></td>
+  <td><input data-pg="${i},${j}" data-pf="tel" value="${esc(p.tel??'')}" inputmode="tel" placeholder="업무 담당 전화"></td><td><input data-pg="${i},${j}" data-pf="k" value="${esc(p.k??'')}"></td><td><button class="del" type="button" data-pdel="${i},${j}">삭제</button></td></tr>`}).join('')}
+ </tbody></table></div>
+ <div class="row"><button class="ghost" type="button" data-padd="${i}">업무 추가</button><button class="del" type="button" data-odel="${i}">이 기관 삭제</button></div></details>`).join('');
+}
+function bindOrgEd(D){
+ body.querySelectorAll('[data-og]').forEach(el=>el.oninput=()=>{const o=D.orgs[+el.dataset.og];o[el.dataset.of]=el.value;if(el.dataset.of==='name')el.closest('details').querySelector('.svn').textContent=el.value||'(이름 없음)'});
+ body.querySelectorAll('[data-pg]').forEach(el=>el.oninput=el.onchange=()=>{const[i,j]=el.dataset.pg.split(',').map(Number);D.orgs[i].progs[j][el.dataset.pf]=el.value});
+ body.querySelectorAll('[data-dg]').forEach(el=>{el.oninput=()=>{const[i,j]=el.dataset.dg.split(',').map(Number);D.orgs[i].depts[j][el.dataset.df]=el.value};
+  if(el.dataset.df==='name')el.onchange=()=>{const[i,j]=el.dataset.dg.split(',').map(Number),o=D.orgs[i],old=el.defaultValue.trim(),nw=el.value.trim();if(old&&old!==nw)o.progs.forEach(p=>{if(String(p.dept).trim()===old)p.dept=nw});el.defaultValue=nw;deptSelects(D,i)}});
+ body.querySelectorAll('[data-ddel]').forEach(b=>b.onclick=()=>{const[i,j]=b.dataset.ddel.split(',').map(Number);D.orgs[i].depts.splice(j,1);admin(D,'',true)});
+ body.querySelectorAll('[data-dadd]').forEach(b=>b.onclick=()=>{const o=D.orgs[+b.dataset.dadd];o.depts=o.depts||[];o.depts.push({floor:'',name:'',phone:''});ogOpen.add(o.id);admin(D,'',true)});
+ body.querySelectorAll('details[data-oid]').forEach(d=>d.ontoggle=()=>{d.open?ogOpen.add(d.dataset.oid):ogOpen.delete(d.dataset.oid)});
+ body.querySelectorAll('[data-pdel]').forEach(b=>b.onclick=()=>{const[i,j]=b.dataset.pdel.split(',').map(Number);D.orgs[i].progs.splice(j,1);admin(D,'',true)});
+ body.querySelectorAll('[data-padd]').forEach(b=>b.onclick=()=>{const o=D.orgs[+b.dataset.padd];o.progs=o.progs||[];o.progs.push({n:'',d:'',dept:'',tel:'',k:''});ogOpen.add(o.id);admin(D,'',true)});
+ body.querySelectorAll('[data-odel]').forEach(b=>b.onclick=()=>{if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='한 번 더 누르면 삭제';return}D.orgs.splice(+b.dataset.odel,1);admin(D,'',true)});
+ $('#ogAdd').onclick=()=>{const id='o'+Date.now().toString(36);D.orgs.push({id,name:'',place:'',phone:'',hours:'',depts:[{floor:'',name:'',phone:''}],progs:[{n:'',d:'',dept:'',tel:'',k:''}]});ogOpen.add(id);admin(D,'',true)};
+ $('#ogCsv').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const n=importProgs(D,await f.text());admin(D,`<p class="note">업무 ${n}개를 가져왔어요. 맨 아래 저장을 눌러야 적용돼요.</p>`,true)}catch(err){toast('파일을 읽지 못했어요. 엑셀에서 "CSV UTF-8"로 저장해 주세요.')}};
+ $('#ogExp').onclick=()=>exportProgs(D);
+}
+function deptSelects(D,i){const o=D.orgs[i],names=(o.depts||[]).map(d=>String(d.name).trim()).filter(Boolean);
+ body.querySelectorAll(`select[data-pg^="${i},"]`).forEach(sel=>{const p=o.progs[+sel.dataset.pg.split(',')[1]],cur=String(p.dept||'').trim(),has=!cur||names.includes(cur);
+  sel.innerHTML=`<option value="">(고르기)</option>${has?'':`<option selected value="${esc(cur)}">${esc(cur)} (목록에 없음)</option>`}${names.map(n=>`<option${n===cur?' selected':''}>${esc(n)}</option>`).join('')}`})}
+function parseCsv(t){t=t.replace(/^﻿/,'');const rows=[];let r=[],v='',q=false;
+ for(let i=0;i<t.length;i++){const c=t[i];
+  if(q){if(c==='"'){if(t[i+1]==='"'){v+='"';i++}else q=false}else v+=c}
+  else if(c==='"')q=true;else if(c===','||c==='\t'){r.push(v);v=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(v);rows.push(r);r=[];v=''}else v+=c}
+ if(v||r.length){r.push(v);rows.push(r)}return rows.filter(x=>x.some(c=>c.trim()))}
+const CSV_HEAD=['기관','업무 이름','쉬운 설명','핵심어','업무 담당 전화','층','부서·팀','부서 전화','기관 주소','대표 전화','운영 시간'];
+function importProgs(D,text){
+ const rows=parseCsv(text);if(!rows.length)throw 0;
+ const h=rows[0].map(s=>s.trim()),ix=k=>h.indexOf(k);if(ix('기관')<0||ix('업무 이름')<0)throw 0;
+ let n=0;rows.slice(1).forEach(r=>{const g=k=>ix(k)<0?'':String(r[ix(k)]||'').trim(),on=g('기관'),pn=g('업무 이름');if(!on||!pn)return;
+  let o=D.orgs.find(x=>x.name.trim()===on);if(!o){o={id:'o'+Date.now().toString(36)+n,name:on,place:'',phone:'',hours:'',depts:[],progs:[]};D.orgs.push(o)}
+  o.depts=o.depts||[];o.progs=o.progs||[];
+  [['place','기관 주소'],['phone','대표 전화'],['hours','운영 시간']].forEach(([k,c])=>{const v=g(c);if(v)o[k]=v});
+  const dn=g('부서·팀')||g('담당 부서');if(dn){let d=o.depts.find(x=>String(x.name).trim()===dn);if(!d){d={floor:'',name:dn,phone:''};o.depts.push(d)}if(g('층'))d.floor=g('층');if(g('부서 전화'))d.phone=g('부서 전화')}
+  const p={n:pn,d:g('쉬운 설명'),dept:dn,k:g('핵심어')};if(g('업무 담당 전화'))p.tel=g('업무 담당 전화');const old=o.progs.find(x=>String(x.n).trim()===pn);old?Object.assign(old,p):o.progs.push(p);n++});
+ return n;
+}
+async function exportProgs(D){
+ const q=v=>{v=String(v??'');return/[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v},L=[CSV_HEAD.join(',')];
+ D.orgs.forEach(o=>(o.progs||[]).forEach(p=>{const d=deptOf(o,p)||{};L.push([o.name,p.n,p.d,p.k,p.tel,d.floor,p.dept,d.phone,o.place,o.phone,o.hours].map(q).join(','))}));
+ const data='﻿'+L.join('\r\n'),filename='other-agency-programs.csv';
+ if(dl){try{await dl.save({filename,data})}catch(e){}return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));a.download=filename;document.body.appendChild(a);a.click();a.remove();
+}
+
+/* ---------- 화면 색 ----------
+   직원 설정에서 고른 색 하나(CFG.color)로 왼쪽 바탕, 버튼, 고른 답, 막대 색을 맞춥니다.
+   글자 색(흰색/검은색)과 흰 바탕·어두운 바탕 위 글자용 진한·밝은 색은 대비(4.5:1 이상)를 계산해 자동으로 정합니다. */
+const THEMES=[['#1f5c5a','차분한 청록'],['#2e5e3e','숲 초록'],['#6d4c35','따뜻한 갈색'],['#48505a','짙은 회색'],['#e9dfcc','밝은 베이지'],['#e4e6e9','밝은 회색']];
+const hx=h=>{h=String(h||'').trim();if(/^#[0-9a-f]{3}$/i.test(h))h='#'+[...h.slice(1)].map(c=>c+c).join('');return/^#[0-9a-f]{6}$/i.test(h)?h.toLowerCase():null};
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const toHex=a=>'#'+a.map(v=>Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,'0')).join('');
+const mix=(a,b,t)=>{const x=rgb(a),y=rgb(b);return toHex(x.map((v,i)=>v+(y[i]-v)*t))};
+const lum=h=>{const c=rgb(h).map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+const contrast=(a,b)=>{const x=lum(a),y=lum(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+function toward(c,target,bg,need=4.5){let t=0,v=c;while(contrast(v,bg)<need&&t<1){t+=.05;v=mix(c,target,t)}return v}
+function applyTheme(color){
+ const c=hx(color)||THEMES[0][0],r=document.documentElement.style,dark='#0f131d',ink=contrast('#ffffff',c)>=contrast('#121624',c)?'#ffffff':'#121624';
+ const light=ink!=='#ffffff',stageN=light?c:mix(c,'#000000',.25);
+ r.setProperty('--blue',`light-dark(${c},${stageN})`);
+ r.setProperty('--blueInk',`light-dark(${toward(c,'#000000','#ffffff')},${toward(c,'#ffffff',dark)})`);
+ r.setProperty('--whoInk',toward(c,'#000000','#ffffff'));
+ r.setProperty('--sun',c);r.setProperty('--sunInk',ink);r.setProperty('--stageInk',ink);
+ r.setProperty('--soft',`light-dark(${mix(c,'#ffffff',.9)},${mix(c,dark,.82)})`);
+ r.setProperty('--line',`light-dark(${mix(c,'#ffffff',.72)},${mix(c,dark,.65)})`);
+}
+
 /* ---------- 캐릭터 그림 바꾸기 ----------
    1) 직원 설정에서 올린 그림(CFG.char)  2) 이 화면 옆 "캐릭터" 폴더의 그림  3) 기본 SVG 캐릭터  순서로 씁니다.
    폴더 파일 이름: 입다문얼굴.png(필수) 입벌린얼굴.png(필수) 입조금벌린얼굴.png 눈감은얼굴.png(선택)
@@ -678,7 +877,7 @@ function map(wins){
  <text x="190" y="252" text-anchor="middle" font-size="14" font-weight="700" fill="#111">입구</text>
  <rect x="16" y="14" width="232" height="16" fill="#e5e7eb"/>
  <text x="132" y="27" text-anchor="middle" font-size="13" fill="#333">복지 창구</text>
- ${[...WS.filter(w=>w!==wins[0]),...WS.filter(w=>w===wins[0])].map(w=>{const t=wins.includes(w),p=w===wins[0],r=p?base+5:t?base+2:base;return `<circle cx="${X(w).toFixed(1)}" cy="58" r="${r}" fill="${p?'#111':t?'#ffd23f':'#fff'}" stroke="#111" stroke-width="2"/><text x="${X(w).toFixed(1)}" y="${58+r*.42}" text-anchor="middle" font-size="${(r*1.25).toFixed(1)}" font-family="Do Hyeon,sans-serif" fill="${p?'#fff':'#111'}">${w}</text>`}).join('')}
+ ${[...WS.filter(w=>w!==wins[0]),...WS.filter(w=>w===wins[0])].map(w=>{const t=wins.includes(w),p=w===wins[0],r=p?base+5:t?base+2:base;return `<circle cx="${X(w).toFixed(1)}" cy="58" r="${r}" fill="${p?'#111':t?'#d4d4d4':'#fff'}" stroke="#111" stroke-width="2"/><text x="${X(w).toFixed(1)}" y="${58+r*.42}" text-anchor="middle" font-size="${(r*1.25).toFixed(1)}" font-family="Do Hyeon,sans-serif" fill="${p?'#fff':'#111'}">${w}</text>`}).join('')}
  <rect x="258" y="14" width="68" height="62" fill="#f3f4f6" stroke="#bbb"/><text x="292" y="50" text-anchor="middle" font-size="13" fill="#333">상담실</text>
  <rect x="14" y="128" width="14" height="92" fill="#e5e7eb"/>
  <text x="48" y="178" font-size="13" fill="#333" transform="rotate(-90 48 178)" text-anchor="middle">민원 창구</text>
@@ -756,6 +955,9 @@ function admin(D,msg='',keep=false){
  <section><h2>창구</h2><div class="scroll"><table><thead><tr><th>번호</th><th>창구 이름</th><th>하는 일</th><th></th></tr></thead><tbody>
  ${D.wins.map((w,i)=>`<tr><td>${inp('wins',i,'n',w.n,'n')}</td><td>${inp('wins',i,'name',w.name)}</td><td>${inp('wins',i,'job',w.job)}</td><td><button class="del" type="button" data-del="wins" data-i="${i}">삭제</button></td></tr>`).join('')}
  </tbody></table></div><button class="ghost" type="button" data-add="wins">창구 추가</button></section>
+ <section><h2>화면 색</h2><p class="note">왼쪽 바탕, 버튼, 고른 답에 쓰는 색이에요. 정당을 떠올리게 하는 색(파랑·빨강·노랑·주황·보라 등)은 피하시길 권해요. 글자 색은 자동으로 잘 보이게 맞춰요.</p>
+ <div class="swatches">${THEMES.map(([c,n])=>`<button type="button" data-th="${c}" aria-pressed="${(hx(D.color)||THEMES[0][0])===c}"><i style="background:${c}"></i>${n}</button>`).join('')}
+ <label class="swc">직접 고르기 <input type="color" id="thPick" value="${hx(D.color)||THEMES[0][0]}"></label></div></section>
  <section><h2>캐릭터</h2><p class="note">같은 크기·같은 위치로 그린 그림을 올리면 도우미 캐릭터가 바뀌어요. 배경이 투명한 PNG가 가장 좋아요. 지금 쓰는 그림: <b id="chSrc"></b></p>
  <div class="chSlots">${CH_KEYS.map(([k,f,l,req])=>`<div class="chSlot"><div class="chTh">${D.char&&D.char[k]?`<img src="${D.char[k]}" alt="">`:'<span>없음</span>'}</div><b>${l}</b><small>${req?'꼭 필요':'있으면 좋음'} · ${f}.png</small>
   <label class="ghost">올리기<input type="file" data-ch="${k}" accept="image/png,image/webp,image/gif,image/jpeg" hidden></label>${D.char&&D.char[k]?`<button class="del" type="button" data-chdel="${k}">지우기</button>`:''}</div>`).join('')}</div>
@@ -770,6 +972,10 @@ function admin(D,msg='',keep=false){
  <section><h2>복지 서비스</h2><p class="note">이름을 누르면 펼쳐져요. 고친 뒤 맨 아래 저장을 눌러 주세요. 대상 조건을 하나도 고르지 않으면 누구에게나 안내돼요.</p>
  ${D.svcs.map((s,i)=>svEdit(s,i)).join('')}
  <button class="ghost" type="button" id="svAdd">서비스 추가</button></section>
+ <section><h2>다른 기관 업무 (보건소·구청 등)</h2><p class="note">우리 센터가 아닌 곳에서 하는 업무예요. 주민이 말하면 함께 찾아서 "○○보건소 3층 ○○과 + 전화"를 안내지로 뽑아 드려요. 이름을 누르면 펼쳐져요. 예시로 넣은 주소·층·부서·전화는 꼭 실제 값으로 바꿔 주세요.</p>
+ ${orgEd(D)}
+ <div class="row"><button class="ghost" type="button" id="ogAdd">기관 추가</button><label class="ghost" style="display:inline-flex;align-items:center;cursor:pointer">엑셀(CSV)에서 업무 가져오기<input id="ogCsv" type="file" accept=".csv,text/csv,.txt" hidden></label><button class="ghost" type="button" id="ogExp">업무 목록 엑셀(CSV)로 저장</button></div>
+ <p class="note">엑셀 첫 줄 제목: 기관, 업무 이름, 쉬운 설명, 핵심어, 업무 담당 전화, 층, 부서·팀, 부서 전화, 기관 주소, 대표 전화, 운영 시간. 엑셀에서 "다른 이름으로 저장 → CSV UTF-8"로 저장해 올려 주세요. 같은 기관·같은 업무 이름이 있으면 고쳐 쓰고, 없으면 추가해요.</p></section>
  <section><h2>기본 정보</h2>
  <label class="lab">센터 이름 ${inp('top',0,'org',D.org)}</label>
  <label class="lab">문의 전화 ${inp('top',0,'phone',D.phone)}</label>
@@ -778,8 +984,10 @@ function admin(D,msg='',keep=false){
  <p class="note">AI 연결 주소는 비워 두면 기본 AI를 써요. 미니PC 중계 프로그램에서 열었다면(주소가 http://localhost:8787) 비워 두어도 자동으로 연결돼요. 다른 AI 플랫폼으로 바꿀 때 개발 담당자가 넣어요.</p></section>
  <div class="row"><button class="big" id="save" type="button">저장</button><button class="ghost" id="exp" type="button">설정 파일 저장</button><label class="ghost" style="display:inline-flex;align-items:center;cursor:pointer">설정 파일 불러오기<input id="imp" type="file" accept=".json,application/json" hidden></label><button class="ghost" id="reset" type="button">처음 값으로</button><button class="ghost" id="quit" type="button">닫기</button></div></div>`;
  if(keep)body.scrollTop=top;
- mapEd(D);
- applyChar(D.char||null);$('#chSrc').textContent=CH_SRC==='기본'?'기본 그림':CH_SRC==='직원 설정'?'여기에 올린 그림':'캐릭터 폴더의 그림';
+ mapEd(D);bindOrgEd(D);
+ applyTheme(D.color);applyChar(D.char||null);
+ body.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{D.color=b.dataset.th;admin(D,'',true)});
+ $('#thPick').onchange=e=>{D.color=e.target.value;admin(D,'',true)};$('#chSrc').textContent=CH_SRC==='기본'?'기본 그림':CH_SRC==='직원 설정'?'여기에 올린 그림':'캐릭터 폴더의 그림';
  body.querySelectorAll('[data-ch]').forEach(el=>el.onchange=async()=>{const f=el.files[0];if(!f)return;
   try{const r=await loadCharImg(f),k=el.dataset.ch;D.char=Object.assign({},D.char||{});D.char[k]=r.d;D.char.dim=D.char.dim||{};D.char.dim[k]=[r.w,r.h];
    const ds=Object.values(D.char.dim),a=ds.map(([w,h])=>(w/h).toFixed(2));D.char.warn=new Set(a).size>1?'올린 그림들의 가로·세로 비율이 달라요. 같은 캔버스 크기로 저장한 그림이어야 입이 제자리에서 움직여요.':'';
@@ -804,7 +1012,7 @@ function admin(D,msg='',keep=false){
   const el=body.querySelector(`details[data-id="${id}"] input`);if(el){el.scrollIntoView({block:'center'});el.focus()}};
  body.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{D[b.dataset.del].splice(+b.dataset.i,1);admin(D,'',true)});
  body.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{b.dataset.add==='wins'?D.wins.push({n:(Math.max(0,...D.wins.map(w=>+w.n||0))+1),name:'',job:''}):D.apts.push({apt:'',dongs:'',w:''});admin(D,'',true)});
- $('#quit').onclick=()=>{applyChar();home()};$('#toStats').onclick=()=>{applyChar();statsView()};
+ $('#quit').onclick=()=>{applyTheme(CFG.color);applyChar();home()};$('#toStats').onclick=()=>{applyTheme(CFG.color);applyChar();statsView()};
  $('#reset').onclick=()=>admin(Object.assign(clone(DEF),{pin:D.pin}),'<p class="note">처음 값을 불러왔어요. 저장을 눌러야 적용돼요.</p>');
  $('#save').onclick=()=>{
   const nums=D.wins.map(w=>+w.n),err=[];
@@ -812,6 +1020,8 @@ function admin(D,msg='',keep=false){
   if(new Set(nums).size!==nums.length)err.push('같은 창구 번호가 두 번 있어요.');
   D.apts=D.apts.filter(a=>String(a.apt).trim()||String(a.dongs).trim());
   D.apts.forEach(a=>{if(!nums.includes(+a.w))err.push(`${a.apt||'단지'}의 창구 ${a.w||'(빈칸)'}번이 창구 목록에 없어요.`)});
+  D.orgs=(D.orgs||[]).map(o=>Object.assign(o,{name:String(o.name||'').trim(),depts:(o.depts||[]).filter(d=>[d.floor,d.name,d.phone].some(v=>String(v||'').trim())),progs:(o.progs||[]).filter(p=>String(p.n||'').trim())})).filter(o=>o.name||o.progs.length);
+  D.orgs.forEach(o=>{if(!o.name)err.push('기관 이름을 적어 주세요.')});
   D.svcs=D.svcs.filter(s=>[s.n,s.d,s.k].some(v=>String(v).trim()));
   D.svcs.forEach((s,i)=>{const nm=String(s.n).trim()||`${i+1}번째 서비스`;
    if(!String(s.n).trim())err.push(`${nm}의 이름을 적어 주세요.`);
@@ -843,15 +1053,15 @@ function track(k,sub){try{const d=stLoad(),day=d.days[dkey()]||(d.days[dkey()]={
  if(sub!==undefined){const m=day[k]||(day[k]={});m[sub]=(m[sub]||0)+1}else day[k]=(day[k]||0)+1;
  localStorage.setItem(SK,JSON.stringify(d))}catch(e){}}
 function stAgg(from,to){
- const d=stLoad(),A={start:0,done:0,print:0,ai:0,aiFail:0,h:{},svc:{},win:{},route:{},mode:{},days:[]};
+ const d=stLoad(),A={start:0,done:0,print:0,ai:0,aiFail:0,h:{},svc:{},win:{},route:{},mode:{},org:{},days:[]};
  Object.keys(d.days).sort().forEach(k=>{if(k<from||k>to)return;const x=d.days[k];
   ['start','done','print','ai','aiFail'].forEach(f=>A[f]+=x[f]||0);
-  ['h','svc','win','route','mode'].forEach(f=>{for(const[a,b]of Object.entries(x[f]||{}))A[f][a]=(A[f][a]||0)+b});
+  ['h','svc','win','route','mode','org'].forEach(f=>{for(const[a,b]of Object.entries(x[f]||{}))A[f][a]=(A[f][a]||0)+b});
   A.days.push([k,x.start||0,x.done||0,x.print||0])});
  return A;
 }
 const MODE={touch:'버튼을 눌러 답함',voice:'말(음성)로 답함',text:'글자로 써서 답함'};
-const ROUTE_NOTE={'동·호로 바로 안내':'동·호로 바로 담당 창구 안내 (질문 없이)','안내 결과':'맞춤 서비스 안내','담당 복지플래너':'담당 복지플래너 안내 (맞는 제도 없음 또는 직접 찾기)','상담 안내':'복지 상담 창구 안내 (단지를 모름)','창구 전체 안내':'창구 전체 안내 (질문 없이)'};
+const ROUTE_NOTE={'다른 기관 안내':'다른 기관 업무 안내 (보건소·구청 등)','업무 찾기':'말한 업무로 우리 센터 창구 안내','동·호로 바로 안내':'동·호로 바로 담당 창구 안내 (질문 없이)','안내 결과':'맞춤 서비스 안내','담당 복지플래너':'담당 복지플래너 안내 (맞는 제도 없음 또는 직접 찾기)','상담 안내':'복지 상담 창구 안내 (단지를 모름)','창구 전체 안내':'창구 전체 안내 (질문 없이)'};
 const pct=(a,b)=>b?Math.round(a/b*100)+'%':'-';
 function stPeriods(){
  const t=new Date(),y=t.getFullYear(),m=t.getMonth(),D=(yy,mm,dd)=>dkey(new Date(yy,mm,dd)),today=dkey(t);
@@ -889,6 +1099,7 @@ function statsView(from,to,label){
  <section><h2>시간대별 이용</h2><p class="note">시작하기를 누른 시각 기준이에요.</p>
   <div class="cols">${hours.map(([h,n])=>`<div title="${h}시: ${n}회"><i style="height:${n/hmx*100}%"></i></div>`).join('')}</div>
   <div class="hx">${hours.map(([h])=>`<span>${h}</span>`).join('')}</div></section>
+ <section><h2>다른 기관 안내</h2>${bars(rank(A.org))}</section>
  <section><h2>답한 방법</h2><p class="note">한 번 이용하면서 여러 방법을 쓰면 각각 세요.</p>${bars(['touch','voice','text'].map(m=>[MODE[m],A.mode[m]||0]))}</section>
  <section><h2>AI 호출</h2><p>${A.ai}회${A.aiFail?` <span class="note">(그중 응답 실패 ${A.aiFail}회)</span>`:''}</p><p class="note">말로 답했는데 핵심어로 알아듣지 못했을 때만 AI를 불러요. AI 요금 확인용이에요.</p></section>
  <section><h2>날짜별</h2>${A.days.length?`<div class="tbl"><table><thead><tr><th>날짜</th><th>이용 시작</th><th>끝까지 안내</th><th>안내지 인쇄</th></tr></thead><tbody>
@@ -914,6 +1125,7 @@ async function stCsv(A,label,span){
  row('[많이 안내된 서비스]');row('순위','서비스','안내 횟수');rank(A.svc).forEach(([k,n],i)=>row(i+1,k,n));row();
  row('[창구별 안내]');row('순위','창구 번호','창구 이름','안내 횟수');rank(A.win).forEach(([w,n],i)=>row(i+1,w,winName(+w)||'',n));row();
  row('[안내 결과 종류]');row('종류','횟수');rank(A.route).forEach(([k,n])=>row(ROUTE_NOTE[k]||k,n));row();
+ row('[다른 기관 안내]');row('기관','안내 횟수');rank(A.org).forEach(([k,n])=>row(k,n));row();
  row('[답한 방법 (한 이용에서 여러 방법이면 각각)]');row('방법','이용 수');['touch','voice','text'].forEach(m=>row(MODE[m],A.mode[m]||0));
  const data='﻿'+L.join('\r\n'),filename=`kiosk-stats_${dkey(t)}.csv`;
  if(dl){try{await dl.save({filename,data})}catch(e){}return}
@@ -1030,7 +1242,7 @@ use('dictation').then(d=>{
  d.onFinal(({text})=>{heardBuf=(heardBuf+' '+text).trim();$('#heard').textContent='들은 말: '+scrub(heardBuf).text;clearTimeout(finT);finT=setTimeout(()=>d.stop().catch(()=>{}),1300)});
  d.onState(({state})=>{mic.classList.toggle('on',state==='listening');if(state==='idle'&&heardBuf){const t=heardBuf;heardBuf='';understand(t,'voice')}});
 });
-applyChar();loadCharFolder().then(r=>{CH_FOLDER=r;if(r&&S.step!=='admin')applyChar()});
+applyTheme(CFG.color);applyChar();loadCharFolder().then(r=>{CH_FOLDER=r;if(r&&S.step!=='admin')applyChar()});
 home();
 }
 </script>
