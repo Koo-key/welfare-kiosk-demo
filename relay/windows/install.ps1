@@ -35,6 +35,26 @@ try {
     Say '설정 파일(settings.ini)을 새로 만들었어요.' 'Green'
   } else {
     Say '기존 설정 파일(settings.ini)은 그대로 두었어요. (API 키 유지)' 'Green'
+    # 새 버전에서 생긴 설정 줄(예: admin_pin, browser, stt)이 없으면 설명과 함께 맨 아래에 붙임. 이미 있는 줄·값은 건드리지 않음
+    $have = @{}
+    foreach ($l in (Get-Content "$dest\settings.ini" -Encoding UTF8)) { if ($l -match '^\s*([A-Za-z_]+)\s*=') { $have[$Matches[1].ToLower()] = $true } }
+    $add = New-Object System.Collections.Generic.List[string]
+    $buf = New-Object System.Collections.Generic.List[string]
+    $names = @()
+    foreach ($l in (Get-Content "$src\settings.example.ini" -Encoding UTF8)) {
+      if ($l -match '^\s*$') { $buf.Clear(); continue }
+      if ($l -match '^\s*([A-Za-z_]+)\s*=') {
+        $k = $Matches[1].ToLower()
+        if (-not $have.ContainsKey($k)) { $add.Add(''); $add.AddRange($buf); $add.Add($l); $names += $k }
+        $buf.Clear(); continue
+      }
+      $buf.Add($l)
+    }
+    if ($add.Count -gt 0) {
+      $text = "`r`n# ── 새 버전에서 추가된 설정 ($(Get-Date -Format 'yyyy-MM-dd')) ──" + (($add | ForEach-Object { "`r`n$_" }) -join '') + "`r`n"
+      [System.IO.File]::AppendAllText("$dest\settings.ini", $text, (New-Object System.Text.UTF8Encoding $false))
+      Say ("설정 파일에 새 설정 줄을 덧붙였어요: " + ($names -join ', ')) 'Green'
+    }
   }
 
   # 3) 바로가기 만들기
