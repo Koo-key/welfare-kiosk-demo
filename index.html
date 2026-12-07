@@ -1031,8 +1031,8 @@ function webDict(){
 /* 미니PC 중계 프로그램 안 음성 인식(위스퍼): 녹음 → 말이 멈추면 /stt 로 보내 글자로. 목소리는 이 컴퓨터 밖으로 나가지 않음 */
 const onRelay=()=>location.protocol==='http:'&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 function localDict(){
- let h={p:()=>{},f:()=>{},s:()=>{}},rec=false,busyS=false,ctx=null,stream=null,proc=null,src=null,buf=[],rate=48000,t0=0,heard=false,lastLoud=0,floorSum=0,floorN=0;
- const LIMIT=15000,QUIET=1100,NOSPEECH=8000;
+ let h={p:()=>{},f:()=>{},s:()=>{}},rec=false,busyS=false,ctx=null,stream=null,proc=null,src=null,buf=[],rate=48000,t0=0,heard=false,lastLoud=0,floor=0.003,peak=0;
+ const LIMIT=15000,QUIET=1300,NOSPEECH=8000;
  function cleanup(){try{proc&&proc.disconnect();src&&src.disconnect()}catch(e){}try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(e){}try{ctx&&ctx.close()}catch(e){}proc=src=stream=ctx=null}
  function wav(chunks,from){ /* 16kHz 모노 16비트 WAV 로 */
   let n=0;chunks.forEach(c=>n+=c.length);const all=new Float32Array(n);let o=0;chunks.forEach(c=>{all.set(c,o);o+=c.length});
@@ -1045,7 +1045,7 @@ function localDict(){
  }
  async function end(send){
   if(!rec)return;rec=false;const chunks=buf;buf=[];cleanup();
-  if(!send||!heard){h.s({state:'idle'});if(!heard)$('#heard').textContent='잘 안 들렸어요. 마이크 버튼을 누르고 조금 더 크게 말씀해 주세요.';return}
+  if(!send||(!heard&&peak<0.004)){h.s({state:'idle'});$('#heard').textContent='소리가 들리지 않았어요. 마이크에 조금 더 가까이 대고 말씀해 주세요.';return}
   busyS=true;mic.classList.add('wait');h.s({state:'busy'});$('#heard').textContent='알아듣는 중이에요… 잠시만 기다려 주세요.';
   let text='';
   try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),25000);
@@ -1064,15 +1064,17 @@ function localDict(){
    catch(e){throw (e&&(e.name==='NotAllowedError'||e.name==='SecurityError'))?{code:'not_granted'}:e}
    ctx=new (window.AudioContext||window.webkitAudioContext)();rate=ctx.sampleRate;
    src=ctx.createMediaStreamSource(stream);proc=ctx.createScriptProcessor(4096,1,1);
-   buf=[];heard=false;floorSum=0;floorN=0;t0=performance.now();lastLoud=t0;rec=true;
+   buf=[];heard=false;floor=0.003;peak=0;t0=performance.now();lastLoud=t0;rec=true;
    proc.onaudioprocess=e=>{
     if(!rec)return;const d=new Float32Array(e.inputBuffer.getChannelData(0));buf.push(d);
     let q=0;for(let i=0;i<d.length;i++)q+=d[i]*d[i];const rms=Math.sqrt(q/d.length),now=performance.now();
-    if(now-t0<300){floorSum+=rms;floorN++;return}
-    const thr=Math.max(0.012,(floorN?floorSum/floorN:0.005)*2.5);
+    /* 주변 소음 높이: 가장 조용했던 순간을 따라가고 천천히만 올라감 (첫마디부터 말해도 놓치지 않게) */
+    peak=Math.max(peak,rms);floor=rms<floor?rms:Math.min(floor*1.03,0.02);
+    const thr=Math.max(0.006,floor*3);
     if(rms>thr){if(!heard)h.p({text:''});heard=true;lastLoud=now}
+    const bars=Math.min(8,Math.round(rms/0.01));if(!heard)$('#heard').textContent='듣고 있어요… '+'▮'.repeat(bars);
     if(heard&&now-lastLoud>QUIET)end(true);
-    else if(!heard&&now-t0>NOSPEECH)end(false);
+    else if(!heard&&now-t0>NOSPEECH)end(true);
     else if(now-t0>LIMIT)end(true);
    };
    src.connect(proc);proc.connect(ctx.destination);
