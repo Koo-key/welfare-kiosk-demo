@@ -110,6 +110,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:4px solid
 .adm td{padding:4px;vertical-align:middle}
 .adm input{width:100%;min-height:48px;font-size:17px;padding:0 10px;border:2px solid var(--line);border-radius:10px;background:var(--bg)}
 .adm input.n{width:4.5em;text-align:center}
+.adm .scroll{overflow-x:auto}.adm table.civT{min-width:1100px}.adm table.civT select{min-width:9em}
 .adm .del{min-height:48px;padding:0 14px;border-radius:10px;border:2px solid var(--line);background:none;cursor:pointer;font-size:16px;white-space:nowrap}
 .adm .lab{display:grid;grid-template-columns:10em minmax(0,1fr);gap:10px;align-items:center;margin:8px 0}
 .adm .err{color:#e11d48;font-weight:700}
@@ -243,11 +244,36 @@ const DEF={org:'○○동 행정복지센터',phone:'보건복지상담센터 12
    progs:[{n:'여권 발급',d:'여권을 새로 만들거나 다시 만들어요.',dept:'민원여권과(예시)',k:'여권, 해외, 출국, 외국'},
     {n:'주정차 위반 과태료',d:'주차 위반 딱지와 과태료를 문의해요.',dept:'주차관리과(예시)',k:'과태료, 주차, 딱지, 주정차, 견인'},
     {n:'건축 허가·신고',d:'집을 짓거나 고칠 때 허가와 신고를 해요.',dept:'건축과(예시)',k:'건축, 허가, 증축, 신축, 용도변경'}]}],
+ /* 우리 센터 행정(민원) 창구. 번호는 복지 창구와 겹치지 않게. 전화: 업무 담당 전화 → 창구 전화 → 민원 대표 전화 */
+ civ:{phone:'(민원 대표 전화 확인 필요)',
+  wins:[{n:8,name:'민원 1',phone:''},{n:9,name:'민원 2',phone:''},{n:10,name:'민원 3',phone:''}],
+  tasks:[{n:'전입신고',d:'이사 와서 주소를 옮겨요.',b:'신분증',w:8,tel:'',k:'전입, 이사, 주소 이전, 주소 옮, 주소 바꾸, 이사 왔, 이사왔'},
+   {n:'주민등록 등본·초본',d:'주민등록표 등본이나 초본을 떼요. 무인민원발급기에서도 뗄 수 있어요.',b:'신분증',w:8,tel:'',k:'등본, 초본, 등초본, 주민등록표'},
+   {n:'주민등록증 발급·재발급',d:'주민등록증을 처음 만들거나, 잃어버려서 다시 만들어요.',b:'사진 1장 (3.5×4.5cm), 신분증',w:8,tel:'',k:'주민등록증, 주민증, 신분증 잃어, 신분증 분실, 신분증 재발급, 신분증 새로'},
+   {n:'인감증명서',d:'인감증명서를 떼거나 인감을 새로 신고해요. 본인이 직접 오셔야 해요.',b:'신분증',w:9,tel:'',k:'인감, 인감증명, 인감도장'},
+   {n:'본인서명사실확인서',d:'인감증명서 대신 쓸 수 있는 서명 확인서를 떼요.',b:'신분증',w:9,tel:'',k:'본인서명, 서명사실, 서명 확인'},
+   {n:'가족관계증명서 등',d:'가족관계증명서, 기본증명서, 혼인관계증명서를 떼요.',b:'신분증',w:9,tel:'',k:'가족관계, 기본증명, 혼인관계, 입양관계'},
+   {n:'출생·사망·혼인 신고',d:'아기가 태어났을 때, 가족이 돌아가셨을 때, 결혼했을 때 신고해요.',b:'신분증, 출생증명서·사망진단서 등 (경우마다 달라요)',w:10,tel:'',k:'출생신고, 출생 신고, 사망신고, 사망 신고, 혼인신고, 혼인 신고, 결혼 신고, 돌아가셨'},
+   {n:'확정일자',d:'전세·월세 계약서에 확정일자를 받아요.',b:'임대차계약서 원본, 신분증',w:10,tel:'',k:'확정일자, 확정 일자, 계약서 도장'},
+   {n:'토지·건축물대장 등 증명서',d:'토지대장, 건축물대장, 지방세 납세증명서 등을 떼요.',b:'신분증',w:10,tel:'',k:'토지대장, 건축물대장, 납세증명, 지방세'}]},
+ voice:{pick:'male',pitch:1,rate:.95},
  apts:[{apt:'햇살마을 1단지',dongs:'101동, 102동, 103동, 104동, 105동',w:6},{apt:'햇살마을 2단지',dongs:'201동, 202동, 203동',w:7},{apt:'푸른숲아파트',dongs:'1동, 2동, 3동, 4동',w:7},{apt:'아파트가 아니에요 (주택·빌라)',dongs:'1~5통',w:6},{apt:'아파트가 아니에요 (주택·빌라)',dongs:'6~10통',w:7}]};
 const clone=o=>JSON.parse(JSON.stringify(o));
 let CFG=clone(DEF);
-try{const c=JSON.parse(localStorage.getItem('wk-cfg')||'null');if(c)CFG=Object.assign(clone(DEF),c)}catch(e){}
-const winName=n=>(CFG.wins.find(w=>+w.n===+n)||{name:''}).name;
+let RAW=null;
+try{const c=JSON.parse(localStorage.getItem('wk-cfg')||'null');if(c){RAW=c;CFG=Object.assign(clone(DEF),c)}}catch(e){}
+/* 행정(민원) 창구 설정 읽기. 예전 설정 파일(civ 없음)이면 기본 예시를 넣되, 복지 창구 번호와 겹치면 그 뒤 번호로 */
+function loadCiv(c){
+ const v=c&&c.civ&&Array.isArray(c.civ.wins)?c.civ:null,x=v||clone(DEF.civ);
+ const out={phone:String(x.phone??''),wins:(x.wins||[]).map(w=>({n:w.n,name:String(w.name??''),phone:String(w.phone??'')})),
+  tasks:(x.tasks||[]).map(t=>({n:String(t.n??''),d:String(t.d??''),b:String(t.b??''),w:t.w,tel:String(t.tel??''),k:String(t.k??'')}))};
+ if(!v){const used=((c&&c.wins)||[]).map(w=>+w.n),mx=Math.max(0,...used);
+  if(out.wins.some(w=>used.includes(+w.n))){const m={};out.wins.forEach((w,i)=>{m[w.n]=mx+1+i;w.n=mx+1+i});out.tasks.forEach(t=>t.w=m[t.w]??t.w)}}
+ return out;
+}
+CFG.civ=loadCiv(RAW||{});CFG.voice=Object.assign(clone(DEF.voice),CFG.voice||{});
+const allWins=(D=CFG)=>[...D.wins,...((D.civ&&D.civ.wins)||[])];
+const winName=n=>(allWins().find(w=>+w.n===+n)||{name:''}).name;
 
 /* 질문: 버튼으로 고르거나 말로 답함. k = 음성 인식용 핵심어 */
 const Q=[
@@ -317,7 +343,7 @@ const kws=s=>String(s.k||'').split(/[,，]/).map(w=>w.trim()).filter(Boolean);
 let SV=[],kwReady=false;
 function applyCfg(){
  SV=CFG.svcs.map(c=>{const b=SV0.find(s=>s.id===c.id),fixed=b&&sameR(c.r,R0[c.id]);return Object.assign({},c,{w:+c.w,f:fixed?b.f:null})});
- if(kwReady){SV.forEach(s=>kws(s).forEach(w=>KW.add(w)));(CFG.orgs||[]).forEach(o=>(o.progs||[]).forEach(p=>String(p.k||'').split(/[,，]/).map(w=>w.trim()).filter(Boolean).forEach(w=>KW.add(w))))}
+ if(kwReady){SV.forEach(s=>kws(s).forEach(w=>KW.add(w)));(CFG.orgs||[]).forEach(o=>(o.progs||[]).forEach(p=>String(p.k||'').split(/[,，]/).map(w=>w.trim()).filter(Boolean).forEach(w=>KW.add(w))));(CFG.civ.tasks||[]).forEach(t=>String(t.k||'').split(/[,，]/).map(w=>w.trim()).filter(Boolean).forEach(w=>KW.add(w)))}
 }
 const pass=(r,p,kw)=>['age','house','inc'].every(g=>!r[g].length||r[g].includes(p[g]))&&(!r.x.length||r.x.some(v=>p.x.has(v)))&&(kw||!r.need.length||p.need==='any'||r.need.includes(p.need));
 function score(s,p){
@@ -369,7 +395,7 @@ let tts=null,dict=null,sample=null,dl=null,busy=false;
 const inClaude=!!(window.claude&&window.claude.use);
 /* 음성 인식 종류: local = 미니PC 안(위스퍼, 밖으로 안 나감), web = 브라우저(구글), '' = 없음 */
 let voiceKind='';
-function voiceNote(){return voiceKind==='local'?'목소리는 이 컴퓨터 안에서만 글자로 바뀌고, 인터넷으로 보내거나 저장하지 않아요.':voiceKind==='web'?'목소리는 브라우저의 음성 인식(구글)을 거쳐 글자로 바뀌어요.':''}
+function voiceNote(){return voiceKind==='local'?'목소리는 이 컴퓨터 안에서만 글자로 바뀌고, 인터넷으로 보내거나 저장하지 않아요.':voiceKind==='web'?`목소리는 브라우저의 음성 인식(${/Edg\//.test(navigator.userAgent)?'마이크로소프트':'구글'})을 거쳐 글자로 바뀌어요.`:''}
 function micDenied(){mic.classList.remove('on');mic.hidden=true;toast('마이크를 쓸 수 없어요. 버튼이나 글로 답해 주세요.')}
 
 /* ---------- 립싱크: 말하는 음절의 모음에 따라 입을 벌림 ---------- */
@@ -402,6 +428,17 @@ setTimeout(blink,2000);
 function startTalk(text){talkText=text;talkStart=performance.now();talking=true;stage.classList.add('speaking')}
 function endTalk(){talking=false;stage.classList.remove('speaking')}
 
+/* 목소리 고르기: 직원 설정 CFG.voice={pick:'male'|'auto'|목소리 이름,pitch,rate}
+   크롬(윈도우)의 한국어 목소리는 보통 여자(Google 한국의, Microsoft Heami)뿐이고, 엣지에는 남자 목소리(Microsoft InJoon Online)가 있음 */
+const V_MALE=/InJoon|Hyunsu|BongJin|GookMin|\bmale\b|남자|남성/i,V_FEMALE=/SunHi|Heami|JiMin|SeoHyeon|SoonBok|YuJin|Google|female|여자|여성/i;
+const vGender=v=>V_MALE.test(v.name)?'남':V_FEMALE.test(v.name)?'여':'?';
+function koVoices(){try{return speechSynthesis.getVoices().filter(v=>/^ko/i.test(v.lang))}catch(e){return[]}}
+function pickVoice(c){
+ const V=koVoices(),q=v=>/Natural|Online|Google/.test(v.name)?1:0,best=L=>[...L].sort((a,b)=>q(b)-q(a))[0]||null;c=c||{};
+ if(c.pick&&c.pick!=='male'&&c.pick!=='auto'){const v=V.find(v=>v.name===c.pick);if(v)return v}
+ if(c.pick!=='auto'){const m=best(V.filter(v=>vGender(v)==='남'));if(m)return m}
+ return best(V);
+}
 /* 말하기: Claude 음성(tts) → 브라우저 음성 → 소리 없이 입만 움직임 */
 async function say(text){
  S.lastSay=text;$('#say').textContent=text;
@@ -412,11 +449,10 @@ async function say(text){
   try{await tts.speak(text,{rate:.92})}catch(e){}
   if(say.cur===id)endTalk();return;
  }
- const ss=window.speechSynthesis;
- const kv=ss?ss.getVoices().filter(v=>/^ko/i.test(v.lang)).sort((a,b)=>/Natural|Online|Google/.test(b.name)-/Natural|Online|Google/.test(a.name)):[];
- const allV=ss?ss.getVoices():[];
+ const ss=window.speechSynthesis,vc=(S.step==='admin'&&CFG_EDIT&&CFG_EDIT.voice)||CFG.voice||DEF.voice;
+ const kv=koVoices(),allV=ss?ss.getVoices():[];
  if(ss&&(kv.length||!allV.length)){
-  ss.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ko-KR';if(kv[0])u.voice=kv[0];u.rate=.95;
+  ss.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ko-KR';const pv=pickVoice(vc);if(pv)u.voice=pv;u.rate=+vc.rate||.95;u.pitch=vc.pitch==null?1:+vc.pitch;
   u.onstart=()=>startTalk(text);
   u.onboundary=e=>{talkStart=performance.now()-e.charIndex*msPer};
   u.onend=u.onerror=()=>{if(say.cur===id)endTalk()};
@@ -442,14 +478,15 @@ function home(){
  <p class="lead">질문 다섯 개에 답하시면 맞는 서비스를 찾아서, 가실 창구를 그림으로 뽑아 드려요.</p>
  <ol class="steps"><li><span class="num">1</span>개인정보 이용에 동의해요</li><li><span class="num">2</span>도우미의 질문에 말이나 버튼으로 답해요</li><li><span class="num">3</span>창구 번호와 약도가 담긴 안내지를 받아요</li></ol>
  <button class="big" id="go" type="button">시작하기</button>
- <div class="quick"><h2>담당 복지플래너 창구만 찾으세요?</h2>
- <p>아래 마이크를 누르고 <b>"${esc(exAddr())}"</b>처럼 말씀하시면 바로 알려 드려요. 아파트 이름이나 동 번호만 말씀하셔도 돼요. "금연 상담", "여권"처럼 찾는 업무를 말씀하시면 보건소·구청 업무도 찾아 드려요.</p>
- <div class="row"><button class="ghost" id="byHome" type="button">단지와 동을 눌러서 찾기</button><button class="ghost" id="byOrg" type="button">보건소·구청 업무 찾기</button></div>
+ <div class="quick"><h2>찾는 창구가 따로 있으세요?</h2>
+ <p>아래 마이크를 누르고 <b>"${esc(exAddr())}"</b>처럼 말씀하시면 담당 복지플래너 창구를 바로 알려 드려요. 아파트 이름이나 동 번호만 말씀하셔도 돼요. "등본", "전입신고", "금연 상담"처럼 찾는 업무를 말씀하시면 민원 창구와 보건소·구청 업무도 찾아 드려요.</p>
+ <div class="row"><button class="ghost" id="byHome" type="button">단지와 동을 눌러서 찾기</button>${civTasks().length?'<button class="ghost" id="byCiv" type="button">민원 업무 찾기 (등본·전입신고 등)</button>':''}<button class="ghost" id="byOrg" type="button">보건소·구청 업무 찾기</button></div>
  <p class="note" style="margin-top:10px">호수는 말씀하지 않으셔도 돼요. 말씀하셔도 바로 지우고, 단지와 동은 창구를 찾는 데만 써요.<span id="vnote">${voiceNote()?' '+voiceNote():''}</span></p></div>
  <p class="note" style="margin-top:22px">센터 이름, 창구 배치, 단지 이름, 서비스 조건은 데모용 예시입니다. 대화 내용은 저장하지 않습니다.</p>
  <button class="ghost" id="adm" type="button" style="margin-top:8px">직원 설정</button>`;
  $('#adm').onclick=pinScreen;
  $('#heard').textContent='';
+ if($('#byCiv'))$('#byCiv').onclick=()=>{S.sess={done:0,print:0,mode:{touch:1}};track('start');track('h',new Date().getHours());track('mode','touch');civScreen()};
  $('#byOrg').onclick=()=>{S.sess={done:0,print:0,mode:{touch:1}};track('start');track('h',new Date().getHours());track('mode','touch');findScreen()};
  $('#byHome').onclick=()=>{S.sess={done:0,print:0,mode:{touch:1}};track('start');track('h',new Date().getHours());track('mode','touch');aptStep(false)};
  $('#go').onclick=()=>{S.sess={done:0,print:0,mode:{}};track('start');track('h',new Date().getHours());consent()};
@@ -638,7 +675,7 @@ function mapCustom(M,wins,ed){
 }
 let mapSel='here';
 function mapEd(D){
- const box=$('#mapEd');if(!box)return;const M=D.map,ws=[...D.wins].map(w=>+w.n).filter(n=>n>0).sort((a,b)=>a-b);
+ const box=$('#mapEd');if(!box)return;const M=D.map,ws=[...new Set(allWins(D).map(w=>+w.n).filter(n=>n>0))].sort((a,b)=>a-b);
  if(!M||!M.img){box.innerHTML=`<p class="note">지금은 기본 그림을 써요. 층 평면도, 손으로 그린 그림, 사진을 올리면 안내지에 그 그림이 들어가요.</p>`;return}
  const done=k=>k==='here'?!!M.here:!!(M.pts&&M.pts[k]);
  const T=['here',...ws.map(String)];if(!T.includes(mapSel))mapSel='here';
@@ -664,6 +701,7 @@ const deptOf=(o,p)=>(o.depts||[]).find(d=>String(d.name).trim()===String(p.dept|
 const whereOf=(o,p)=>{const d=deptOf(o,p);return[o.name,d&&d.floor,d?d.name:p.dept].filter(x=>x&&String(x).trim()).join(' ')};
 function progList(){
  const L=SV.map(s=>({kind:'svc',s,n:s.n,k:kws(s),d:s.d}));
+ (CFG.civ.tasks||[]).forEach(t=>{if(String(t.n).trim())L.push({kind:'civ',t,n:t.n,k:splitK(t.k),d:t.d})});
  (CFG.orgs||[]).forEach(o=>(o.progs||[]).forEach(p=>{if(String(p.n).trim())L.push({kind:'ext',o,p,n:p.n,k:splitK(p.k),d:p.d})}));
  return L;
 }
@@ -672,8 +710,8 @@ function searchProgs(text){
  return progList().map(it=>{let sc=0;
   it.k.forEach(w=>{const v=nz(w);if(v&&T.includes(v))sc+=v.length>=3?3:2});
   const nm=nz(String(it.n).replace(/\(.*?\)/g,''));if(nm.length>=2&&T.includes(nm))sc+=4;
-  String(it.n).replace(/\(.*?\)/g,' ').split(/[\s·,]+/).filter(w=>w.length>=2&&!['지원','서비스','사업','안내','신청'].includes(w)).forEach(w=>{if(T.includes(w))sc+=1});
-  return{it,sc}}).filter(r=>r.sc>0).sort((a,b)=>b.sc-a.sc).slice(0,6).map(r=>r.it);
+  String(it.n).replace(/\(.*?\)/g,' ').split(/[\s·,]+/).filter(w=>w.length>=2&&!['지원','서비스','사업','안내','신청','신고','발급','재발급','증명서','증명','민원'].includes(w)).forEach(w=>{if(T.includes(w))sc+=1});
+  return{it,sc}}).filter(r=>r.sc>0).sort((a,b)=>b.sc-a.sc).filter((r,i,A)=>r.sc*2>=A[0].sc).slice(0,6).map(r=>r.it);/* 가장 잘 맞는 것의 절반도 안 되는 것은 뺌 */
 }
 async function searchGo(raw){
  let hits=searchProgs(raw);
@@ -682,7 +720,7 @@ async function searchGo(raw){
   busy=true;$('#say').textContent='잠깐만요, 찾고 있어요…';startTalk('');
   const r=await askAI(`주민센터 안내 키오스크입니다. 주민이 이렇게 말했습니다: "${t}"
 아래는 안내할 수 있는 업무 목록입니다.
-${L.map((it,i)=>`${i}) ${it.kind==='ext'?`[${it.o.name}] `:''}${it.n} - ${it.d||''}`).join('\n')}
+${L.map((it,i)=>`${i}) ${it.kind==='ext'?`[${it.o.name}] `:it.kind==='civ'?'[우리 센터 민원] ':''}${it.n} - ${it.d||''}`).join('\n')}
 주민이 찾는 업무와 맞는 번호를 많아야 3개 고르세요. 맞는 게 없으면 빈 배열.
 JSON으로만 답하세요: {"index":[번호...]}`);
   busy=false;endTalk();
@@ -695,12 +733,13 @@ JSON으로만 답하세요: {"index":[번호...]}`);
 }
 function openHit(it){
  if(it.kind==='svc'){const s=it.s;result([s],[s.w],`안내지를 준비했어요. ${s.w}번 창구로 가세요. 아래 버튼을 눌러 안내지를 받아 가세요.`,'업무 찾기');return}
+ if(it.kind==='civ'){civResult(it.t);return}
  extResult(it.o,it.p);
 }
 function found(hits){
  setStep('find','업무 찾기');dots(0);$('#heard').textContent='';
  body.innerHTML=`<h1>이 중에서 골라 주세요</h1><p class="lead">말씀하신 업무와 비슷한 것을 찾았어요.</p>
- <div class="opts">${hits.map((it,i)=>`<button class="opt" type="button" data-i="${i}"><b>${esc(it.n)}</b><span>${it.kind==='ext'?esc(whereOf(it.o,it.p)):`우리 센터 ${it.s.w}번 창구`}</span></button>`).join('')}</div>
+ <div class="opts">${hits.map((it,i)=>`<button class="opt" type="button" data-i="${i}"><b>${esc(it.n)}</b><span>${it.kind==='ext'?esc(whereOf(it.o,it.p)):`우리 센터 ${(it.s||it.t).w}번 창구`}</span></button>`).join('')}</div>
  <div class="row" style="margin-top:22px"><button class="ghost" id="more" type="button">기관별로 보기</button><button class="ghost" id="quit" type="button">처음으로</button></div>`;
  body.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{useMode('touch');openHit(hits[+b.dataset.i])});
  $('#more').onclick=()=>findScreen();$('#quit').onclick=home;
@@ -711,9 +750,10 @@ function findScreen(oi){
  const O=(CFG.orgs||[]).filter(o=>String(o.name).trim());
  if(oi==null){
   body.innerHTML=`<h1>찾는 업무를 말씀해 주세요</h1><p class="lead">아래 마이크를 누르고 "금연 상담", "여권 만들기"처럼 말씀하시면 우리 센터 업무와 보건소·구청 업무를 함께 찾아 드려요. 기관을 눌러서 찾아도 돼요.</p>
-  <div class="opts">${O.map((o,i)=>`<button class="opt" type="button" data-o="${i}"><b>${esc(o.name)}</b><span>${(o.progs||[]).filter(p=>String(p.n).trim()).length}가지 업무</span></button>`).join('')}</div>
+  <div class="opts">${civTasks().length?`<button class="opt" type="button" id="toCiv"><b>우리 센터 민원 창구</b><span>등·초본, 전입신고, 인감 등 ${civTasks().length}가지 업무</span></button>`:''}${O.map((o,i)=>`<button class="opt" type="button" data-o="${i}"><b>${esc(o.name)}</b><span>${(o.progs||[]).filter(p=>String(p.n).trim()).length}가지 업무</span></button>`).join('')}</div>
   <div class="row" style="margin-top:22px"><button class="ghost" id="quit" type="button">처음으로</button></div>`;
   body.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{useMode('touch');findScreen(+b.dataset.o)});
+  if($('#toCiv'))$('#toCiv').onclick=()=>{useMode('touch');civScreen()};
   $('#quit').onclick=home;
   say('찾는 업무를 말씀해 주세요. 보건소나 구청 업무도 찾아 드려요.');return;
  }
@@ -724,6 +764,42 @@ function findScreen(oi){
  body.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{useMode('touch');extResult(o,P[+b.dataset.p])});
  $('#back').onclick=()=>findScreen();$('#quit').onclick=home;
  say(`${o.name} 업무예요. 찾는 업무를 눌러 주세요.`);
+}
+/* ---------- 우리 센터 행정(민원) 창구 ----------
+   CFG.civ={phone,wins:[{n,name,phone}],tasks:[{n,d,b,w,tel,k}]}  창구 번호(n)는 복지 창구와 같은 번호 체계(약도·통계 공용) */
+const civTasks=()=>(CFG.civ.tasks||[]).filter(t=>String(t.n).trim());
+const civTel=t=>{const w=(CFG.civ.wins||[]).find(x=>+x.n===+t.w);return String(t.tel||'').trim()||(w&&String(w.phone||'').trim())||String(CFG.civ.phone||'').trim()};
+function civScreen(){
+ setStep('find','민원 업무 찾기');dots(0);$('#heard').textContent='';
+ const T=civTasks();
+ body.innerHTML=`<h1>어떤 민원 업무를 보러 오셨어요?</h1><p class="lead">아래 마이크를 누르고 "등본 떼러 왔어요", "전입신고"처럼 말씀하시거나, 업무를 눌러 주세요.</p>
+ <div class="opts">${T.map((t,i)=>`<button class="opt" type="button" data-t="${i}"><b>${esc(t.n)}</b><span>${esc(t.w)}번 창구${t.d?' · '+esc(t.d):''}</span></button>`).join('')}</div>
+ <div class="row" style="margin-top:22px"><button class="ghost" id="more" type="button">보건소·구청 업무 찾기</button><button class="ghost" id="quit" type="button">처음으로</button></div>`;
+ body.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{useMode('touch');civResult(T[+b.dataset.t])});
+ $('#more').onclick=()=>findScreen();$('#quit').onclick=home;
+ say('어떤 민원 업무를 보러 오셨어요? 말씀하시거나 아래에서 눌러 주세요.');
+}
+function civResult(t){
+ const w=+t.w,tel=civTel(t);
+ setStep('result','민원 안내');dots(0);$('#heard').textContent='';
+ if(S.sess){if(!S.sess.done){S.sess.done=1;track('done')}track('route','민원 안내');track('svc',`[민원] ${t.n}`);track('win',w)}
+ S.slip=civSlip(t);
+ body.innerHTML=`<div class="result"><div>
+ <h1>${w}번 창구로 가세요</h1><p class="lead">${esc(winName(w))} 창구 · ${esc(t.n)}</p>
+ <div class="row" style="margin-bottom:18px"><button class="big" id="print" type="button">안내지 받기</button><button class="ghost" id="again" type="button">처음으로</button></div>
+ <div class="svc"><span class="badge">${w}</span><b>${esc(t.n)}</b>${t.d?`<div>${esc(t.d)}</div>`:''}${String(t.b).trim()?`<div class="note">준비물: ${esc(t.b)}</div>`:''}${tel?`<div class="note">문의 전화: ${esc(tel)}</div>`:''}</div>
+ <p class="note">2분 동안 쓰지 않으면 처음 화면으로 돌아가요.</p>
+ </div><div class="paper">${S.slip}</div></div>`;
+ $('#again').onclick=home;$('#print').onclick=printSlip;
+ say(`${t.n} 업무는 ${w}번 창구에서 해요. 아래 버튼을 눌러 안내지를 받아 가세요.`);
+}
+function civSlip(t){
+ const d=new Date(),pad=n=>String(n).padStart(2,'0'),when=`${d.getFullYear()}.${pad(d.getMonth()+1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`,w=+t.w,tel=civTel(t);
+ return `<div class="rc"><div class="h"><div>${esc(CFG.org)}</div><div class="t">민원 안내지</div><div>${when}</div></div>
+ <div class="go"><span class="n">${w}</span><span><span>가실 곳</span><b>${w}번 ${esc(winName(w))} 창구</b>${tel?`<span>☎ ${esc(tel)}</span>`:''}</span></div>
+ ${map([w])}
+ <div class="it"><span class="w">${w}</span><b>${esc(t.n)}</b>${t.d?`<div>${esc(t.d)}</div>`:''}${String(t.b).trim()?`<div>준비물: ${esc(t.b)}</div>`:''}</div>
+ <div class="f">개인정보는 저장하지 않았습니다.<br>등·초본 같은 증명서는 무인민원발급기나<br>정부24(gov.kr)에서도 뗄 수 있어요.</div></div>`;
 }
 function extResult(o,p){
  setStep('result','다른 기관 안내');dots(0);$('#heard').textContent='';
@@ -780,6 +856,40 @@ function bindOrgEd(D){
  $('#ogAdd').onclick=()=>{const id='o'+Date.now().toString(36);D.orgs.push({id,name:'',place:'',phone:'',hours:'',depts:[{floor:'',name:'',phone:''}],progs:[{n:'',d:'',dept:'',tel:'',k:''}]});ogOpen.add(id);admin(D,'',true)};
  $('#ogCsv').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const n=importProgs(D,await f.text());admin(D,`<p class="note">업무 ${n}개를 가져왔어요. 맨 아래 저장을 눌러야 적용돼요.</p>`,true)}catch(err){toast('파일을 읽지 못했어요. 엑셀에서 "CSV UTF-8"로 저장해 주세요.')}};
  $('#ogExp').onclick=()=>exportProgs(D);
+}
+/* 직원 설정: 행정(민원) 창구 편집 */
+function bindCivEd(D){
+ $('#cvPhone').oninput=e=>D.civ.phone=e.target.value;
+ body.querySelectorAll('[data-cw]').forEach(el=>{const w=D.civ.wins[+el.dataset.cw];el.oninput=()=>{w[el.dataset.cf]=el.value};
+  el.onchange=()=>{if(el.dataset.cf==='n'){const old=el.defaultValue.trim(),nw=el.value.trim();if(old&&old!==nw)D.civ.tasks.forEach(t=>{if(String(t.w)===old)t.w=nw});el.defaultValue=nw}civSelects(D)}});
+ body.querySelectorAll('[data-ct]').forEach(el=>el.oninput=el.onchange=()=>{D.civ.tasks[+el.dataset.ct][el.dataset.tf]=el.value});
+ body.querySelectorAll('[data-cwdel]').forEach(b=>b.onclick=()=>{D.civ.wins.splice(+b.dataset.cwdel,1);admin(D,'',true)});
+ body.querySelectorAll('[data-ctdel]').forEach(b=>b.onclick=()=>{D.civ.tasks.splice(+b.dataset.ctdel,1);admin(D,'',true)});
+ $('#cwAdd').onclick=()=>{D.civ.wins.push({n:Math.max(0,...allWins(D).map(w=>+w.n||0))+1,name:'',phone:''});admin(D,'',true)};
+ $('#ctAdd').onclick=()=>{D.civ.tasks.push({n:'',d:'',b:'신분증',w:(D.civ.wins[0]||{n:''}).n,tel:'',k:''});admin(D,'',true);
+  const r=body.querySelectorAll('[data-ct][data-tf="n"]'),el=r[r.length-1];if(el){el.scrollIntoView({block:'center'});el.focus()}};
+}
+function civSelects(D){/* 창구 번호·이름을 고치면 업무의 창구 고르기 목록만 다시 채움(화면 전체를 다시 그리면 저장 누른 것이 사라질 수 있음) */
+ body.querySelectorAll('select[data-ct]').forEach(sel=>{const t=D.civ.tasks[+sel.dataset.ct],has=D.civ.wins.some(w=>+w.n===+t.w);
+  sel.innerHTML=`${has?'':`<option selected value="${esc(t.w??'')}">${esc(t.w||'(고르기)')}${t.w?'번 (목록에 없음)':''}</option>`}${D.civ.wins.map(w=>`<option value="${esc(w.n)}"${+w.n===+t.w?' selected':''}>${esc(w.n)}번 ${esc(w.name)}</option>`).join('')}`})}
+/* 직원 설정: 목소리 고르기 */
+function voiceEd(D){
+ const box=$('#vcBox');if(!box)return;D.voice=Object.assign(clone(DEF.voice),D.voice||{});const c=D.voice,V=koVoices(),cur=pickVoice(c),male=V.filter(v=>vGender(v)==='남');
+ box.innerHTML=`<label class="lab">목소리 <select id="vcPick">
+  <option value="male"${c.pick==='male'?' selected':''}>남자 목소리 먼저 (없으면 다른 목소리)</option>
+  <option value="auto"${c.pick==='auto'?' selected':''}>가장 자연스러운 목소리 (자동)</option>
+  ${V.map(v=>`<option value="${esc(v.name)}"${c.pick===v.name?' selected':''}>${esc(v.name)} · ${vGender(v)}${v.localService?'':' · 인터넷 필요'}</option>`).join('')}
+  ${c.pick&&!['male','auto'].includes(c.pick)&&!V.some(v=>v.name===c.pick)?`<option value="${esc(c.pick)}" selected>${esc(c.pick)} (이 브라우저에 없음)</option>`:''}</select></label>
+ <label class="lab">높낮이 <b id="vcPv">${(+c.pitch).toFixed(1)}</b> <input id="vcPitch" type="range" min="0.5" max="1.5" step="0.1" value="${c.pitch}"></label>
+ <label class="lab">빠르기 <b id="vcRv">${(+c.rate).toFixed(2)}</b> <input id="vcRate" type="range" min="0.7" max="1.2" step="0.05" value="${c.rate}"></label>
+ <div class="row"><button class="ghost" id="vcTest" type="button">들어 보기</button></div>
+ <p class="note">지금 쓰는 목소리: <b>${cur?esc(cur.name)+' · '+vGender(cur):V.length?'':'(한국어 목소리를 찾지 못함)'}</b></p>
+ ${!V.length?'<p class="note">이 브라우저에서 한국어 목소리를 찾지 못했어요. 목소리 없이 입만 움직여요.</p>':male.length?'':'<p class="note"><b>이 브라우저에는 한국어 남자 목소리가 없어요.</b> 크롬에는 보통 여자 목소리(Google 한국의, Microsoft Heami)만 있어요. 남자 목소리(Microsoft InJoon)는 엣지 브라우저에 들어 있어요. 미니PC에서는 C:\\welfare-kiosk\\settings.ini 의 browser 를 edge 로 바꾸면 엣지로 열려요. 크롬 그대로 쓰시려면 높낮이를 0.7~0.8로 낮춰 보세요.</p>'}
+ <p class="note">"인터넷 필요" 목소리는 인터넷이 끊기면 다른 목소리로 바뀌어요. 저장을 눌러야 계속 쓰여요.</p>`;
+ $('#vcPick').onchange=e=>{c.pick=e.target.value;voiceEd(D)};
+ $('#vcPitch').oninput=e=>{c.pitch=+e.target.value;$('#vcPv').textContent=c.pitch.toFixed(1)};
+ $('#vcRate').oninput=e=>{c.rate=+e.target.value;$('#vcRv').textContent=c.rate.toFixed(2)};
+ $('#vcTest').onclick=()=>say('안녕하세요! 받을 수 있는 복지 서비스를 쉽게 찾아 드릴게요.');
 }
 function deptSelects(D,i){const o=D.orgs[i],names=(o.depts||[]).map(d=>String(d.name).trim()).filter(Boolean);
  body.querySelectorAll(`select[data-pg^="${i},"]`).forEach(sel=>{const p=o.progs[+sel.dataset.pg.split(',')[1]],cur=String(p.dept||'').trim(),has=!cur||names.includes(cur);
@@ -873,9 +983,10 @@ function map(wins){
  if(CFG.map&&CFG.map.img){const c=mapCustom(CFG.map,wins.map(Number));if(c)return c}
  const WS=[...CFG.wins].map(w=>+w.n).sort((a,b)=>a-b),N=Math.max(WS.length,1),sp=232/N,base=Math.min(14,sp/2-2);
  const X=w=>16+sp*(WS.indexOf(+w)+.5),here=[190,218];
- wins=wins.filter(w=>WS.includes(+w));
+ const CW=((CFG.civ&&CFG.civ.wins)||[]).map(w=>+w.n).filter(n=>n>0&&!WS.includes(n)).sort((a,b)=>a-b),csp=CW.length?92/CW.length:0,cr=Math.min(11,csp/2-2),CY=w=>128+csp*(CW.indexOf(+w)+.5);
+ wins=wins.filter(w=>WS.includes(+w)||CW.includes(+w));
  if(!wins.length)wins=[NaN];
- const route=(w,i)=>isNaN(w)?'':`<polyline points="${here[0]},${here[1]-10} ${here[0]},104 ${X(w)},104 ${X(w)},${i?78:82}" fill="none" stroke="${i?'#999':'#111'}" stroke-width="${i?3:4}" stroke-dasharray="${i?'4 5':'9 6'}" stroke-linecap="round" marker-end="url(#ar${i?'g':''})"/>`;
+ const route=(w,i)=>isNaN(w)?'':CW.includes(+w)?`<polyline points="${here[0]},${here[1]-10} ${here[0]},114 70,114 70,${CY(w).toFixed(1)} ${44+cr+(i?6:9)},${CY(w).toFixed(1)}" fill="none" stroke="${i?'#999':'#111'}" stroke-width="${i?3:4}" stroke-dasharray="${i?'4 5':'9 6'}" stroke-linecap="round" marker-end="url(#ar${i?'g':''})"/>`:`<polyline points="${here[0]},${here[1]-10} ${here[0]},104 ${X(w)},104 ${X(w)},${i?78:82}" fill="none" stroke="${i?'#999':'#111'}" stroke-width="${i?3:4}" stroke-dasharray="${i?'4 5':'9 6'}" stroke-linecap="round" marker-end="url(#ar${i?'g':''})"/>`;
  return `<svg viewBox="0 0 340 262" width="100%" role="img" aria-label="창구 가는 길 약도" style="display:block;font-family:'Noto Sans KR',sans-serif">
  <defs><marker id="ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#111"/></marker><marker id="arg" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#999"/></marker></defs>
  <rect x="6" y="6" width="328" height="226" fill="#fff" stroke="#111" stroke-width="3"/>
@@ -886,7 +997,7 @@ function map(wins){
  ${[...WS.filter(w=>w!==wins[0]),...WS.filter(w=>w===wins[0])].map(w=>{const t=wins.includes(w),p=w===wins[0],r=p?base+5:t?base+2:base;return `<circle cx="${X(w).toFixed(1)}" cy="58" r="${r}" fill="${p?'#111':t?'#d4d4d4':'#fff'}" stroke="#111" stroke-width="2"/><text x="${X(w).toFixed(1)}" y="${58+r*.42}" text-anchor="middle" font-size="${(r*1.25).toFixed(1)}" font-family="Do Hyeon,sans-serif" fill="${p?'#fff':'#111'}">${w}</text>`}).join('')}
  <rect x="258" y="14" width="68" height="62" fill="#f3f4f6" stroke="#bbb"/><text x="292" y="50" text-anchor="middle" font-size="13" fill="#333">상담실</text>
  <rect x="14" y="128" width="14" height="92" fill="#e5e7eb"/>
- <text x="48" y="178" font-size="13" fill="#333" transform="rotate(-90 48 178)" text-anchor="middle">민원 창구</text>
+ ${CW.length?`<text x="14" y="122" font-size="13" fill="#333">민원 창구</text>${[...CW.filter(w=>w!==wins[0]),...CW.filter(w=>w===wins[0])].map(w=>{const t=wins.includes(w),p=w===wins[0],r=p?cr+3:t?cr+1.5:cr;return `<circle cx="44" cy="${CY(w).toFixed(1)}" r="${r}" fill="${p?'#111':t?'#d4d4d4':'#fff'}" stroke="#111" stroke-width="2"/><text x="44" y="${(CY(w)+r*.42).toFixed(1)}" text-anchor="middle" font-size="${(r*1.25).toFixed(1)}" font-family="Do Hyeon,sans-serif" fill="${p?'#fff':'#111'}">${w}</text>`}).join('')}`:'<text x="48" y="178" font-size="13" fill="#333" transform="rotate(-90 48 178)" text-anchor="middle">민원 창구</text>'}
  ${[0,1,2].map(r=>`<rect x="82" y="${128+r*24}" width="84" height="12" rx="3" fill="#ddd"/><rect x="214" y="${128+r*24}" width="84" height="12" rx="3" fill="#ddd"/>`).join('')}
  <text x="124" y="198" text-anchor="middle" font-size="13" fill="#555">대기석</text>
  <rect x="276" y="186" width="50" height="40" fill="#f3f4f6" stroke="#bbb"/><text x="301" y="211" text-anchor="middle" font-size="13" fill="#333">화장실</text>
@@ -958,9 +1069,22 @@ function admin(D,msg='',keep=false){
  body.innerHTML=`<div class="adm"><h1>직원 설정</h1>
  <p class="lead">인사이동으로 창구나 담당이 바뀌거나 복지 서비스가 새로 생기면 여기서 고치고 저장을 눌러 주세요. 이 기기에 저장돼요.</p>
  <div class="row" style="margin:0 0 24px"><button class="big" id="toStats" type="button">이용 통계 보기</button></div>${msg}
- <section><h2>창구</h2><div class="scroll"><table><thead><tr><th>번호</th><th>창구 이름</th><th>하는 일</th><th></th></tr></thead><tbody>
+ <section><h2>복지 창구</h2><div class="scroll"><table><thead><tr><th>번호</th><th>창구 이름</th><th>하는 일</th><th></th></tr></thead><tbody>
  ${D.wins.map((w,i)=>`<tr><td>${inp('wins',i,'n',w.n,'n')}</td><td>${inp('wins',i,'name',w.name)}</td><td>${inp('wins',i,'job',w.job)}</td><td><button class="del" type="button" data-del="wins" data-i="${i}">삭제</button></td></tr>`).join('')}
  </tbody></table></div><button class="ghost" type="button" data-add="wins">창구 추가</button></section>
+ <section><h2>행정(민원) 창구</h2><p class="note">전입신고, 등·초본, 인감처럼 우리 센터 민원 창구에서 하는 업무예요. 주민이 말하거나 눌러서 찾으면 창구 번호·약도·전화를 안내지로 뽑아 드려요. 창구 번호는 위 복지 창구와 겹치지 않게 적어 주세요. 예시로 넣은 업무·번호·전화는 실제에 맞게 바꿔 주세요.</p>
+ <label class="lab">민원 대표 전화 <input id="cvPhone" value="${esc(D.civ.phone??'')}" inputmode="tel" placeholder="창구·업무 전화가 없을 때 씀"></label>
+ <h3>창구</h3><div class="scroll"><table><thead><tr><th>번호</th><th>창구 이름</th><th>창구 전화</th><th></th></tr></thead><tbody>
+ ${D.civ.wins.map((w,i)=>`<tr><td><input class="n" data-cw="${i}" data-cf="n" value="${esc(w.n??'')}" inputmode="numeric"></td><td><input data-cw="${i}" data-cf="name" value="${esc(w.name??'')}" placeholder="민원 1"></td><td><input data-cw="${i}" data-cf="phone" value="${esc(w.phone??'')}" inputmode="tel"></td><td><button class="del" type="button" data-cwdel="${i}">삭제</button></td></tr>`).join('')}
+ </tbody></table></div><button class="ghost" type="button" id="cwAdd">민원 창구 추가</button>
+ <h3>업무</h3><p class="note">표가 넓으면 옆으로 밀어서 보세요.</p><div class="scroll"><table class="civT"><thead><tr><th>업무 이름</th><th>쉬운 설명</th><th>준비물</th><th>창구</th><th>담당 전화</th><th>핵심어 (쉼표로)</th><th></th></tr></thead><tbody>
+ ${D.civ.tasks.map((t,j)=>{const has=D.civ.wins.some(w=>+w.n===+t.w);return `<tr><td><input data-ct="${j}" data-tf="n" value="${esc(t.n??'')}"></td><td><input data-ct="${j}" data-tf="d" value="${esc(t.d??'')}"></td><td><input data-ct="${j}" data-tf="b" value="${esc(t.b??'')}"></td>
+  <td><select data-ct="${j}" data-tf="w">${has?'':`<option selected value="${esc(t.w??'')}">${esc(t.w||'(고르기)')}${t.w?'번 (목록에 없음)':''}</option>`}${D.civ.wins.map(w=>`<option value="${esc(w.n)}"${+w.n===+t.w?' selected':''}>${esc(w.n)}번 ${esc(w.name)}</option>`).join('')}</select></td>
+  <td><input data-ct="${j}" data-tf="tel" value="${esc(t.tel??'')}" inputmode="tel" placeholder="업무 담당 전화"></td><td><input data-ct="${j}" data-tf="k" value="${esc(t.k??'')}"></td><td><button class="del" type="button" data-ctdel="${j}">삭제</button></td></tr>`}).join('')}
+ </tbody></table></div><button class="ghost" type="button" id="ctAdd">민원 업무 추가</button>
+ <p class="note">전화는 업무 담당 전화가 있으면 그 번호, 비어 있으면 창구 전화, 그것도 없으면 민원 대표 전화가 안내지에 나와요. 담당자 이름은 적지 않아요(인사이동·개인정보). 핵심어는 주민이 이 말을 하면 이 업무를 찾아 주는 말이에요. 예: 등본, 초본</p></section>
+ <section><h2>목소리</h2><p class="note">도우미가 말할 때 쓰는 목소리예요. 이 컴퓨터·브라우저에 들어 있는 한국어 목소리 중에서 골라요.</p>
+ <div id="vcBox"></div></section>
  <section><h2>화면 색</h2><p class="note">왼쪽 바탕, 버튼, 고른 답에 쓰는 색이에요. 정당을 떠올리게 하는 색(파랑·빨강·노랑·주황·보라 등)은 피하시길 권해요. 글자 색은 자동으로 잘 보이게 맞춰요.</p>
  <div class="swatches">${THEMES.map(([c,n])=>`<button type="button" data-th="${c}" aria-pressed="${(hx(D.color)||THEMES[0][0])===c}"><i style="background:${c}"></i>${n}</button>`).join('')}
  <label class="swc">직접 고르기 <input type="color" id="thPick" value="${hx(D.color)||THEMES[0][0]}"></label></div></section>
@@ -990,7 +1114,7 @@ function admin(D,msg='',keep=false){
  <p class="note">AI 연결 주소는 비워 두면 기본 AI를 써요. 미니PC 중계 프로그램에서 열었다면(주소가 http://localhost:8787) 비워 두어도 자동으로 연결돼요. 다른 AI 플랫폼으로 바꿀 때 개발 담당자가 넣어요.</p></section>
  <div class="row"><button class="big" id="save" type="button">저장</button><button class="ghost" id="exp" type="button">설정 파일 저장</button><label class="ghost" style="display:inline-flex;align-items:center;cursor:pointer">설정 파일 불러오기<input id="imp" type="file" accept=".json,application/json" hidden></label><button class="ghost" id="reset" type="button">처음 값으로</button><button class="ghost" id="quit" type="button">닫기</button></div></div>`;
  if(keep)body.scrollTop=top;
- mapEd(D);bindOrgEd(D);
+ mapEd(D);bindOrgEd(D);bindCivEd(D);voiceEd(D);
  applyTheme(D.color);applyChar(D.char||null);
  body.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{D.color=b.dataset.th;admin(D,'',true)});
  $('#thPick').onchange=e=>{D.color=e.target.value;admin(D,'',true)};$('#chSrc').textContent=CH_SRC==='기본'?'기본 그림':CH_SRC==='직원 설정'?'여기에 올린 그림':'캐릭터 폴더의 그림';
@@ -1017,7 +1141,7 @@ function admin(D,msg='',keep=false){
  $('#svAdd').onclick=()=>{const id='u'+Date.now().toString(36);D.svcs.push({id,n:'',d:'',b:'신분증',w:(D.wins[0]||{n:1}).n,r:normR(),k:''});svOpen.add(id);admin(D,'',true);
   const el=body.querySelector(`details[data-id="${id}"] input`);if(el){el.scrollIntoView({block:'center'});el.focus()}};
  body.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{D[b.dataset.del].splice(+b.dataset.i,1);admin(D,'',true)});
- body.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{b.dataset.add==='wins'?D.wins.push({n:(Math.max(0,...D.wins.map(w=>+w.n||0))+1),name:'',job:''}):D.apts.push({apt:'',dongs:'',w:''});admin(D,'',true)});
+ body.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{b.dataset.add==='wins'?D.wins.push({n:(Math.max(0,...allWins(D).map(w=>+w.n||0))+1),name:'',job:''}):D.apts.push({apt:'',dongs:'',w:''});admin(D,'',true)});
  $('#quit').onclick=()=>{applyTheme(CFG.color);applyChar();home()};$('#toStats').onclick=()=>{applyTheme(CFG.color);applyChar();statsView()};
  $('#reset').onclick=()=>admin(Object.assign(clone(DEF),{pin:D.pin}),'<p class="note">처음 값을 불러왔어요. 저장을 눌러야 적용돼요.</p>');
  $('#save').onclick=()=>{
@@ -1028,6 +1152,15 @@ function admin(D,msg='',keep=false){
   D.apts.forEach(a=>{if(!nums.includes(+a.w))err.push(`${a.apt||'단지'}의 창구 ${a.w||'(빈칸)'}번이 창구 목록에 없어요.`)});
   D.orgs=(D.orgs||[]).map(o=>Object.assign(o,{name:String(o.name||'').trim(),depts:(o.depts||[]).filter(d=>[d.floor,d.name,d.phone].some(v=>String(v||'').trim())),progs:(o.progs||[]).filter(p=>String(p.n||'').trim())})).filter(o=>o.name||o.progs.length);
   D.orgs.forEach(o=>{if(!o.name)err.push('기관 이름을 적어 주세요.')});
+  D.civ.tasks=D.civ.tasks.filter(t=>[t.n,t.d,t.k].some(v=>String(v||'').trim()));
+  D.civ.wins=D.civ.wins.filter(w=>[w.n,w.name,w.phone].some(v=>String(v??'').trim()));
+  const cn=D.civ.wins.map(w=>+w.n);
+  if(cn.some(n=>!Number.isInteger(n)||n<1))err.push('민원 창구 번호는 1 이상의 숫자로 적어 주세요.');
+  if(new Set(cn).size!==cn.length)err.push('같은 민원 창구 번호가 두 번 있어요.');
+  cn.filter(n=>nums.includes(n)).forEach(n=>err.push(`${n}번이 복지 창구와 민원 창구에 둘 다 있어요. 번호를 다르게 적어 주세요.`));
+  D.civ.tasks.forEach((t,i)=>{const nm=String(t.n).trim()||`${i+1}번째 민원 업무`;
+   if(!String(t.n).trim())err.push(`${nm}의 이름을 적어 주세요.`);
+   if(!cn.includes(+t.w))err.push(`${nm}의 창구를 골라 주세요.`)});
   D.svcs=D.svcs.filter(s=>[s.n,s.d,s.k].some(v=>String(v).trim()));
   D.svcs.forEach((s,i)=>{const nm=String(s.n).trim()||`${i+1}번째 서비스`;
    if(!String(s.n).trim())err.push(`${nm}의 이름을 적어 주세요.`);
@@ -1035,7 +1168,7 @@ function admin(D,msg='',keep=false){
   if(!D.svcs.length)err.push('복지 서비스가 하나는 있어야 해요.');
   if(!String(D.pin).trim())err.push('비밀번호를 비워 둘 수 없어요.');
   if(err.length){admin(D,`<p class="err">${err.map(esc).join('<br>')}</p>`);return}
-  D.wins.forEach(w=>w.n=+w.n);D.apts.forEach(a=>a.w=+a.w);D.svcs.forEach(s=>{s.w=+s.w;s.n=String(s.n).trim();s.r=normR(s.r)});D.svcWin={};
+  D.wins.forEach(w=>w.n=+w.n);D.apts.forEach(a=>a.w=+a.w);D.civ.wins.forEach(w=>w.n=+w.n);D.civ.tasks.forEach(t=>{t.w=+t.w;t.n=String(t.n).trim()});D.svcs.forEach(s=>{s.w=+s.w;s.n=String(s.n).trim();s.r=normR(s.r)});D.svcWin={};
   try{localStorage.setItem('wk-cfg',JSON.stringify(D))}catch(e){admin(D,'<p class="err">저장할 자리가 모자라요. 약도 그림을 더 작은 파일로 올려 주세요.</p>');return}
   CFG=clone(D);applyCfg();
   admin(D,'<p class="note"><b>저장했어요.</b> 다음 안내부터 바로 적용돼요.</p>');
@@ -1044,7 +1177,7 @@ function admin(D,msg='',keep=false){
   if(dl){try{await dl.save({filename:'복지안내_설정.json',data})}catch(e){}return}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download='복지안내_설정.json';a.click();};
  $('#imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;
-  try{const c=JSON.parse(await f.text());if(!Array.isArray(c.wins))throw 0;admin(Object.assign(clone(DEF),c,{pin:D.pin,svcs:loadSvcs(c),svcWin:{}}),'<p class="note">설정 파일을 불러왔어요. 저장을 눌러야 적용돼요.</p>')}
+  try{const c=JSON.parse(await f.text());if(!Array.isArray(c.wins))throw 0;admin(Object.assign(clone(DEF),c,{pin:D.pin,svcs:loadSvcs(c),civ:loadCiv(c),voice:Object.assign(clone(DEF.voice),c.voice||{}),svcWin:{}}),'<p class="note">설정 파일을 불러왔어요. 저장을 눌러야 적용돼요.</p>')}
   catch(err){toast('설정 파일을 읽지 못했어요.')}};
 }
 
@@ -1067,7 +1200,7 @@ function stAgg(from,to){
  return A;
 }
 const MODE={touch:'버튼을 눌러 답함',voice:'말(음성)로 답함',text:'글자로 써서 답함'};
-const ROUTE_NOTE={'다른 기관 안내':'다른 기관 업무 안내 (보건소·구청 등)','업무 찾기':'말한 업무로 우리 센터 창구 안내','동·호로 바로 안내':'동·호로 바로 담당 창구 안내 (질문 없이)','안내 결과':'맞춤 서비스 안내','담당 복지플래너':'담당 복지플래너 안내 (맞는 제도 없음 또는 직접 찾기)','상담 안내':'복지 상담 창구 안내 (단지를 모름)','창구 전체 안내':'창구 전체 안내 (질문 없이)'};
+const ROUTE_NOTE={'민원 안내':'우리 센터 민원(행정) 창구 안내','민원 업무 찾기':'민원 업무 찾기','다른 기관 안내':'다른 기관 업무 안내 (보건소·구청 등)','업무 찾기':'말한 업무로 우리 센터 창구 안내','동·호로 바로 안내':'동·호로 바로 담당 창구 안내 (질문 없이)','안내 결과':'맞춤 서비스 안내','담당 복지플래너':'담당 복지플래너 안내 (맞는 제도 없음 또는 직접 찾기)','상담 안내':'복지 상담 창구 안내 (단지를 모름)','창구 전체 안내':'창구 전체 안내 (질문 없이)'};
 const pct=(a,b)=>b?Math.round(a/b*100)+'%':'-';
 function stPeriods(){
  const t=new Date(),y=t.getFullYear(),m=t.getMonth(),D=(yy,mm,dd)=>dkey(new Date(yy,mm,dd)),today=dkey(t);
@@ -1224,7 +1357,7 @@ function idle(){clearTimeout(idleT);if(S.step!=='home'&&S.step!=='admin')idleT=s
 ['pointerdown','keydown'].forEach(ev=>addEventListener(ev,idle));
 
 /* 기능 연결: 없으면 버튼·글 입력만으로 동작 */
-try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices()}catch(e){}
+try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{speechSynthesis.getVoices();if(S.step==='admin'&&CFG_EDIT)voiceEd(CFG_EDIT)}}catch(e){}
 const use=n=>window.claude&&window.claude.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
 use('tts').then(t=>{tts=t;if(tts&&tts.onState)tts.onState(({state})=>{if(state!=='speaking'&&talking&&!busy)endTalk()})});
 use('sample').then(s=>sample=s);

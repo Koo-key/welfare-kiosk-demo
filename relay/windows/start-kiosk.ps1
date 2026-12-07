@@ -49,14 +49,22 @@ try {
   else { $url = 'file:///' + ((Join-Path $dir 'web\index.html') -replace '\\', '/') }
   L "열 주소: $url"
 
-  # 2) 브라우저
-  $browser = @(
+  # 2) 브라우저: settings.ini 의 browser = chrome(기본) / edge. 엣지에는 한국어 남자 목소리(InJoon)가 있음
+  $want = 'chrome'
+  $bl = Get-Content (Join-Path $dir 'settings.ini') -Encoding UTF8 -ErrorAction SilentlyContinue | Where-Object { $_ -match '^\s*browser\s*=' } | Select-Object -First 1
+  if ($bl -match '=\s*(\S+)') { if ($Matches[1].ToLower() -in @('edge', 'msedge', '엣지')) { $want = 'edge' } }
+  $chromes = @(
     "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
     "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
-    "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe",
+    "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe"
+  )
+  $edges = @(
     "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
     "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe"
-  ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+  )
+  $order = if ($want -eq 'edge') { $edges + $chromes } else { $chromes + $edges }
+  L "원하는 브라우저: $want"
+  $browser = $order | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
   if (-not $browser) {
     L '크롬·엣지를 찾지 못함'
     Popup '크롬이나 엣지를 찾지 못했어요. 크롬을 설치한 뒤 다시 눌러 주세요.'
@@ -65,7 +73,9 @@ try {
   L "브라우저: $browser"
 
   # 키오스크 전용 프로필(평소 쓰는 크롬과 섞이지 않음). 인쇄는 윈도우 "기본 프린터"로 바로 나감.
+  # 크롬과 엣지는 프로필을 따로 씀(같은 폴더를 쓰면 꼬임). 그래서 엣지로 바꾸면 직원 설정·통계를 '설정 파일'로 옮겨야 함
   $profileDir = Join-Path $dir 'browser-profile'
+  if ($browser -like '*msedge.exe') { $profileDir = Join-Path $dir 'browser-profile-edge' }
   $flags = @(
     '--kiosk', '--kiosk-printing',
     "--user-data-dir=`"$profileDir`"",
