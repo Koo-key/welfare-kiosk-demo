@@ -7,7 +7,7 @@ out=dist/welfare-kiosk-relay
 rm -rf dist && mkdir -p "$out/web"
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H windowsgui" -o "$out/welfare-ai-relay.exe" .
 cp ../index.html "$out/web/index.html"
-cp settings.example.ini windows/install.bat windows/install.ps1 windows/start-kiosk.ps1 windows/uninstall.bat windows/uninstall.ps1 "$out/"
+cp settings.example.ini windows/install.bat windows/install.ps1 windows/start-kiosk.ps1 windows/start-kiosk-check.bat windows/uninstall.bat windows/uninstall.ps1 "$out/"
 python3 tools/md2html.py 사용설명서.md "$out/사용설명서.html"
 # settings.example.ini 는 윈도우 메모장용 줄바꿈으로
 python3 -c "import sys;p=sys.argv[1];s=open(p,encoding='utf-8').read().replace('\r\n','\n');open(p,'w',encoding='utf-8',newline='').write(s.replace('\n','\r\n'))" "$out/settings.example.ini"

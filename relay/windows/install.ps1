@@ -21,7 +21,7 @@ try {
   Copy-Item "$src\settings.example.ini" $dest -Force
   Copy-Item "$src\web\*" "$dest\web" -Recurse -Force
   Get-ChildItem $src -Filter '*.html' | Copy-Item -Destination $dest -Force
-  Copy-Item "$src\uninstall.bat", "$src\uninstall.ps1" $dest -Force
+  Copy-Item "$src\uninstall.bat", "$src\uninstall.ps1", "$src\start-kiosk-check.bat" $dest -Force
   # 인터넷에서 받은 파일 표시를 지워 실행할 때마다 경고가 뜨지 않게
   Get-ChildItem $dest -Recurse -File | Unblock-File -ErrorAction SilentlyContinue
   if (-not (Test-Path "$dest\settings.ini")) {
