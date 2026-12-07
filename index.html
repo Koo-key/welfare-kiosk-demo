@@ -56,6 +56,8 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:4px solid
 .talk{border-top:1px solid var(--line);padding:12px max(3vw,16px);display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--bg)}
 .mic{width:76px;height:76px;border-radius:50%;border:0;background:var(--blue);color:#fff;cursor:pointer;display:grid;place-items:center;flex:none}
 .mic.on{background:#e11d48;animation:pulse 1.2s infinite}
+.mic.wait{background:#64748b;cursor:progress}
+.privacy{flex-basis:100%;margin:0;font-size:16px;font-weight:700;color:light-dark(#9a3412,#fdba74)}
 @keyframes pulse{50%{box-shadow:0 0 0 12px #e11d4833}}
 .talk form{flex:1;display:flex;gap:8px;min-width:240px}
 .talk input{flex:1;min-height:56px;font-size:19px;padding:0 16px;border-radius:14px;border:2px solid var(--line);background:var(--bg)}
@@ -209,6 +211,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
    <button class="mic" id="mic" type="button" aria-label="말로 대답하기"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
    <form id="typeForm"><input id="typed" autocomplete="off" placeholder="말 대신 글로 적어도 돼요"><button class="ghost" type="submit">보내기</button></form>
    <div class="heard" id="heard"></div>
+   <p class="privacy" id="privacy" hidden>이름·주민등록번호·전화번호는 말하지 마세요.</p>
   </div>
  </main>
 </div>
@@ -345,6 +348,9 @@ const aiReady=()=>!!(aiUrl()||sample);
 const S={step:'home',qi:0,ans:{},x:new Set(),lastSay:'',services:[],said:''};
 let tts=null,dict=null,sample=null,dl=null,busy=false;
 const inClaude=!!(window.claude&&window.claude.use);
+/* 음성 인식 종류: local = 미니PC 안(위스퍼, 밖으로 안 나감), web = 브라우저(구글), '' = 없음 */
+let voiceKind='';
+function voiceNote(){return voiceKind==='local'?'목소리는 이 컴퓨터 안에서만 글자로 바뀌고, 인터넷으로 보내거나 저장하지 않아요.':voiceKind==='web'?'목소리는 브라우저의 음성 인식(구글)을 거쳐 글자로 바뀌어요.':''}
 function micDenied(){mic.classList.remove('on');mic.hidden=true;toast('마이크를 쓸 수 없어요. 버튼이나 글로 답해 주세요.')}
 
 /* ---------- 립싱크: 말하는 음절의 모음에 따라 입을 벌림 ---------- */
@@ -420,7 +426,7 @@ function home(){
  <div class="quick"><h2>담당 복지플래너 창구만 찾으세요?</h2>
  <p>아래 마이크를 누르고 <b>"${esc(exAddr())}"</b>처럼 말씀하시면 바로 알려 드려요. 아파트 이름이나 동 번호만 말씀하셔도 돼요.</p>
  <button class="ghost" id="byHome" type="button">단지와 동을 눌러서 찾기</button>
- <p class="note" style="margin-top:10px">호수는 말씀하지 않으셔도 돼요. 말씀하셔도 바로 지우고, 단지와 동은 창구를 찾는 데만 써요.${!inClaude&&(window.SpeechRecognition||window.webkitSpeechRecognition)?' 목소리는 브라우저의 음성 인식(구글)을 거쳐 글자로 바뀌어요.':''}</p></div>
+ <p class="note" style="margin-top:10px">호수는 말씀하지 않으셔도 돼요. 말씀하셔도 바로 지우고, 단지와 동은 창구를 찾는 데만 써요.<span id="vnote">${voiceNote()?' '+voiceNote():''}</span></p></div>
  <p class="note" style="margin-top:22px">센터 이름, 창구 배치, 단지 이름, 서비스 조건은 데모용 예시입니다. 대화 내용은 저장하지 않습니다.</p>
  <button class="ghost" id="adm" type="button" style="margin-top:8px">직원 설정</button>`;
  $('#adm').onclick=pinScreen;
@@ -436,7 +442,7 @@ function consent(){
   <div><dt>묻지 않아요</dt><dd>이름, 전화번호, 주민등록번호, 호수까지 적힌 주소는 묻지 않아요. 말씀하셔도 자동으로 지우고 AI에 보내지 않아요.</dd></div>
   <div><dt>여쭤봐요</dt><dd>나이대, 함께 사는 사람, 살림 형편, 장애·임신·자녀 여부. 서비스 찾기에만 써요.</dd></div>
   <div><dt>남기지 않아요</dt><dd>안내가 끝나거나 2분 동안 쓰지 않으면 바로 지워요.</dd></div>
-  ${!inClaude&&(window.SpeechRecognition||window.webkitSpeechRecognition)?'<div><dt>말로 답할 때</dt><dd>목소리는 브라우저의 음성 인식(구글)을 거쳐 글자로 바뀌어요. 원하지 않으시면 버튼으로 답해 주세요.</dd></div>':''}
+  ${voiceNote()?'<div><dt>말로 답할 때</dt><dd>'+voiceNote()+(voiceKind==='web'?' 원하지 않으시면 버튼으로 답해 주세요.':'')+'</dd></div>':''}
  </dl>
  <div class="row"><button class="big" id="yes" type="button">동의하고 시작</button><button class="ghost" id="no" type="button">질문 없이 창구 안내만 볼게요</button></div>`;
  say('이름이나 전화번호는 묻지 않아요. 나이와 형편 몇 가지만 여쭤보고, 끝나면 바로 지워요. 괜찮으시면 동의하고 시작을 눌러 주세요.');
@@ -510,7 +516,7 @@ $('#typeForm').onsubmit=e=>{e.preventDefault();const v=$('#typed').value;$('#typ
 /* 음성 입력 */
 const mic=$('#mic');let heardBuf='',finT=null;
 mic.onclick=()=>{
- if(!dict)return;
+ if(!dict||mic.classList.contains('wait'))return;
  if(mic.classList.contains('on')){dict.stop().catch(()=>{});return}
  stopVoice();heardBuf='';$('#heard').textContent='듣고 있어요… 말씀이 끝나면 버튼을 다시 눌러도 돼요.';
  dict.start().catch(e=>{mic.classList.remove('on');if(e&&e.code==='not_granted')micDenied()});
@@ -1024,11 +1030,81 @@ function webDict(){
    try{r.start();return Promise.resolve()}catch(e){return Promise.reject(e)}},
   stop(){try{r&&r.stop()}catch(e){}return Promise.resolve()}};
 }
-use('dictation').then(d=>{
- dict=d||(inClaude?null:webDict());d=dict;if(!d)return;mic.hidden=false;
- d.onPartial(({text})=>{$('#heard').textContent='듣는 중: '+scrub(heardBuf+' '+text).text});
+/* 미니PC 중계 프로그램 안 음성 인식(위스퍼): 녹음 → 말이 멈추면 /stt 로 보내 글자로. 목소리는 이 컴퓨터 밖으로 나가지 않음 */
+const onRelay=()=>location.protocol==='http:'&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+function localDict(){
+ let h={p:()=>{},f:()=>{},s:()=>{}},rec=false,busyS=false,ctx=null,stream=null,proc=null,src=null,buf=[],rate=48000,t0=0,heard=false,lastLoud=0,floor=0.003,peak=0;
+ const LIMIT=15000,QUIET=1300,NOSPEECH=8000;
+ function cleanup(){try{proc&&proc.disconnect();src&&src.disconnect()}catch(e){}try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(e){}try{ctx&&ctx.close()}catch(e){}proc=src=stream=ctx=null}
+ function wav(chunks,from){ /* 16kHz 모노 16비트 WAV 로 */
+  let n=0;chunks.forEach(c=>n+=c.length);const all=new Float32Array(n);let o=0;chunks.forEach(c=>{all.set(c,o);o+=c.length});
+  const r=from/16000,m=Math.floor(n/r),pcm=new Int16Array(m);
+  for(let i=0;i<m;i++){const a=Math.floor(i*r),b=Math.min(n-1,Math.floor((i+1)*r));let sum=0,k=0;for(let j=a;j<=b;j++){sum+=all[j];k++}const v=Math.max(-1,Math.min(1,sum/k));pcm[i]=v<0?v*32768:v*32767}
+  const hd=new DataView(new ArrayBuffer(44)),w=(p,t)=>{for(let i=0;i<t.length;i++)hd.setUint8(p+i,t.charCodeAt(i))};
+  w(0,'RIFF');hd.setUint32(4,36+m*2,true);w(8,'WAVE');w(12,'fmt ');hd.setUint32(16,16,true);hd.setUint16(20,1,true);hd.setUint16(22,1,true);
+  hd.setUint32(24,16000,true);hd.setUint32(28,32000,true);hd.setUint16(32,2,true);hd.setUint16(34,16,true);w(36,'data');hd.setUint32(40,m*2,true);
+  return new Blob([hd,pcm],{type:'audio/wav'});
+ }
+ async function end(send){
+  if(!rec)return;rec=false;const chunks=buf;buf=[];cleanup();
+  if(!send||(!heard&&peak<0.004)){h.s({state:'idle'});$('#heard').textContent='소리가 들리지 않았어요. 마이크에 조금 더 가까이 대고 말씀해 주세요.';return}
+  busyS=true;mic.classList.add('wait');h.s({state:'busy'});$('#heard').textContent='알아듣는 중이에요… 잠시만 기다려 주세요.';
+  let text='';
+  try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),25000);
+   const r=await fetch('/stt',{method:'POST',headers:{'Content-Type':'audio/wav'},body:wav(chunks,rate),signal:ac.signal});clearTimeout(tm);
+   if(r.ok)text=((await r.json()).text||'').trim();else throw 0;
+   if(!text)$('#heard').textContent='잘 못 알아들었어요. 다시 말씀해 주시거나 아래 버튼을 눌러 주세요.';
+  }catch(e){$('#heard').textContent='지금은 말을 알아듣기 어려워요. 아래 버튼을 눌러 주세요.'}
+  busyS=false;mic.classList.remove('wait');
+  if(text)h.f({text});
+  h.s({state:'idle'});
+ }
+ return{onPartial:f=>h.p=f,onFinal:f=>h.f=f,onState:f=>h.s=f,
+  async start(){
+   if(rec||busyS)return;
+   try{stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
+   catch(e){throw (e&&(e.name==='NotAllowedError'||e.name==='SecurityError'))?{code:'not_granted'}:e}
+   ctx=new (window.AudioContext||window.webkitAudioContext)();rate=ctx.sampleRate;
+   src=ctx.createMediaStreamSource(stream);proc=ctx.createScriptProcessor(4096,1,1);
+   buf=[];heard=false;floor=0.003;peak=0;t0=performance.now();lastLoud=t0;rec=true;
+   proc.onaudioprocess=e=>{
+    if(!rec)return;const d=new Float32Array(e.inputBuffer.getChannelData(0));buf.push(d);
+    let q=0;for(let i=0;i<d.length;i++)q+=d[i]*d[i];const rms=Math.sqrt(q/d.length),now=performance.now();
+    /* 주변 소음 높이: 가장 조용했던 순간을 따라가고 천천히만 올라감 (첫마디부터 말해도 놓치지 않게) */
+    peak=Math.max(peak,rms);floor=rms<floor?rms:Math.min(floor*1.03,0.02);
+    const thr=Math.max(0.006,floor*3);
+    if(rms>thr){if(!heard)h.p({text:''});heard=true;lastLoud=now}
+    const bars=Math.min(8,Math.round(rms/0.01));if(!heard)$('#heard').textContent='듣고 있어요… '+'▮'.repeat(bars);
+    if(heard&&now-lastLoud>QUIET)end(true);
+    else if(!heard&&now-t0>NOSPEECH)end(true);
+    else if(now-t0>LIMIT)end(true);
+   };
+   src.connect(proc);proc.connect(ctx.destination);
+   h.s({state:'listening'});
+  },
+  stop(){return end(true)}};
+}
+function wireDict(d){
+ dict=d;$('#privacy').hidden=!d;if(!d){mic.hidden=true;return}mic.hidden=false;
+ d.onPartial(({text})=>{$('#heard').textContent=text?'듣는 중: '+scrub(heardBuf+' '+text).text:'듣고 있어요… 말씀이 끝나면 잠시 기다려 주세요.'});
  d.onFinal(({text})=>{heardBuf=(heardBuf+' '+text).trim();$('#heard').textContent='들은 말: '+scrub(heardBuf).text;clearTimeout(finT);finT=setTimeout(()=>d.stop().catch(()=>{}),1300)});
  d.onState(({state})=>{mic.classList.toggle('on',state==='listening');if(state==='idle'&&heardBuf){const t=heardBuf;heardBuf='';understand(t,'voice')}});
+}
+function setVoice(kind,d){voiceKind=kind;wireDict(d);const v=document.getElementById('vnote');if(v)v.textContent=voiceNote()?' '+voiceNote():''}
+use('dictation').then(async d=>{
+ if(d){setVoice('',d);return}
+ if(inClaude)return;
+ const web=()=>{const w=webDict();setVoice(w?'web':'',w)};
+ if(!onRelay()||!navigator.mediaDevices){web();return}
+ /* 중계 프로그램으로 열었을 때: 안 음성 인식이 준비되면 그것만 씀. 준비 전에는 설정(browser_stt_fallback)에 따라 구글 음성 인식 또는 마이크 숨김 */
+ let fb=false;
+ for(let i=0;i<60;i++){
+  try{const r=await fetch('/stt',{cache:'no-store'});const j=await r.json();fb=!!j.fallback;
+   if(j.engine==='browser'){web();return}
+   if(j.ready){setVoice('local',localDict());return}}catch(e){fb=true}
+  if(i===0){fb?web():setVoice('',null)}
+  await new Promise(r=>setTimeout(r,5000));
+ }
 });
 applyChar();loadCharFolder().then(r=>{CH_FOLDER=r;if(r&&S.step!=='admin')applyChar()});
 home();
