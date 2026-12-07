@@ -318,11 +318,14 @@ async function askAI(prompt){
  track('ai');const r=await askAI0(prompt);if(!r)track('aiFail');return r;
 }
 async function askAI0(prompt){
- if(CFG.aiUrl){try{const r=await fetch(CFG.aiUrl,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt})});return await r.json()}catch(e){return null}}
+ const url=aiUrl();
+ if(url){try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt}),signal:AbortSignal.timeout(12000)});if(!r.ok)return null;return await r.json()}catch(e){return null}}
  if(sample){try{return await sample.json(prompt,{modelTier:'quick'})}catch(e){return null}}
  return null;
 }
-const aiReady=()=>!!(CFG.aiUrl||sample);
+/* 미니PC 중계 프로그램(http://localhost:8787)으로 열면 주소를 비워 둬도 그 프로그램의 /ai 로 연결 */
+function aiUrl(){return CFG.aiUrl||(location.protocol==='http:'&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?'/ai':'')}
+const aiReady=()=>!!(aiUrl()||sample);
 
 const S={step:'home',qi:0,ans:{},x:new Set(),lastSay:'',services:[],said:''};
 let tts=null,dict=null,sample=null,dl=null,busy=false;
@@ -662,7 +665,7 @@ function admin(D,msg='',keep=false){
  <label class="lab">문의 전화 ${inp('top',0,'phone',D.phone)}</label>
  <label class="lab">새 비밀번호 ${inp('top',0,'pin',D.pin)}</label>
  <label class="lab">AI 연결 주소 ${inp('top',0,'aiUrl',D.aiUrl)}</label>
- <p class="note">AI 연결 주소는 비워 두면 기본 AI를 써요. 다른 AI 플랫폼으로 바꿀 때 개발 담당자가 넣어요.</p></section>
+ <p class="note">AI 연결 주소는 비워 두면 기본 AI를 써요. 미니PC 중계 프로그램에서 열었다면(주소가 http://localhost:8787) 비워 두어도 자동으로 연결돼요. 다른 AI 플랫폼으로 바꿀 때 개발 담당자가 넣어요.</p></section>
  <div class="row"><button class="big" id="save" type="button">저장</button><button class="ghost" id="exp" type="button">설정 파일 저장</button><label class="ghost" style="display:inline-flex;align-items:center;cursor:pointer">설정 파일 불러오기<input id="imp" type="file" accept=".json,application/json" hidden></label><button class="ghost" id="reset" type="button">처음 값으로</button><button class="ghost" id="quit" type="button">닫기</button></div></div>`;
  if(keep)body.scrollTop=top;
  body.querySelectorAll('input[data-s]').forEach(el=>el.oninput=()=>{const {s,i,f}=el.dataset,v=el.value;
