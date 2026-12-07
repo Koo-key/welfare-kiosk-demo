@@ -520,12 +520,19 @@ func main() {
 		_ = os.WriteFile(settingsPath(), exampleSettings, 0o600)
 		log.Printf("settings.ini 가 없어 새로 만들었어요")
 	}
+	_ = os.MkdirAll(filepath.Join(baseDir, "캐릭터"), 0o755)
 	s := getSettings()
 	use.load()
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ai", handleAI)
 	mux.HandleFunc("/status", handleStatus)
+	// 캐릭터 그림: C:\welfare-kiosk\캐릭터 폴더의 PNG 를 /캐릭터/... 로 (앱이 상대 주소로 불러 봄)
+	chars := http.StripPrefix("/캐릭터/", http.FileServer(http.Dir(filepath.Join(baseDir, "캐릭터"))))
+	mux.HandleFunc("/캐릭터/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		chars.ServeHTTP(w, r)
+	})
 	web := http.FileServer(http.Dir(filepath.Join(baseDir, "web")))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-cache")

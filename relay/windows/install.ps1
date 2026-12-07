@@ -24,6 +24,9 @@ try {
   Copy-Item "$src\uninstall.bat", "$src\uninstall.ps1", "$src\start-kiosk-check.bat" $dest -Force
   # 인터넷에서 받은 파일 표시를 지워 실행할 때마다 경고가 뜨지 않게
   Get-ChildItem $dest -Recurse -File | Unblock-File -ErrorAction SilentlyContinue
+  # 캐릭터 그림 폴더: 이미 넣은 PNG 는 지우지 않고 안내 글만 새로
+  New-Item -ItemType Directory -Force -Path "$dest\캐릭터" | Out-Null
+  if (Test-Path "$src\캐릭터") { Copy-Item "$src\캐릭터\*.txt" "$dest\캐릭터" -Force -ErrorAction SilentlyContinue }
   if (-not (Test-Path "$dest\settings.ini")) {
     Copy-Item "$src\settings.example.ini" "$dest\settings.ini"
     Say '설정 파일(settings.ini)을 새로 만들었어요.' 'Green'
@@ -42,8 +45,9 @@ try {
   $desk = [Environment]::GetFolderPath('Desktop')
   Link "$desk\키오스크 시작.lnk"  $ps $startArgs "$env:WINDIR\System32\shell32.dll,137"
   Link "$desk\AI 설정 열기.lnk"   "$env:WINDIR\notepad.exe" "`"$dest\settings.ini`"" "$env:WINDIR\System32\shell32.dll,70"
+  Link "$desk\캐릭터 폴더 열기.lnk" "$env:WINDIR\explorer.exe" "`"$dest\캐릭터`"" "$env:WINDIR\System32\shell32.dll,3"
   Set-Content -Path "$desk\AI 사용량 보기.url" -Value "[InternetShortcut]`r`nURL=http://localhost:8787/status" -Encoding ASCII
-  Say '바탕화면에 [키오스크 시작] [AI 설정 열기] [AI 사용량 보기] 를 만들었어요.' 'Green'
+  Say '바탕화면에 [키오스크 시작] [AI 설정 열기] [AI 사용량 보기] [캐릭터 폴더 열기] 를 만들었어요.' 'Green'
 
   # 4) 윈도우 켤 때 자동 시작
   $startup = [Environment]::GetFolderPath('Startup')
