@@ -81,7 +81,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:4px solid
 .stats .per button[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:var(--sunInk);font-weight:700}
 .stats .rng{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 18px;font-size:17px}
 .stats .rng input{width:auto;min-height:48px;font-size:17px;padding:0 10px;border:2px solid var(--line);border-radius:10px;background:var(--bg)}
-.stats .kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 28px}
+.stats .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:0 0 28px}
 .stats .kpi div{background:var(--soft);border-radius:16px;padding:14px 16px}
 .stats .kpi span{display:block;font-size:16px;color:var(--mute)}
 .stats .kpi b{display:block;font-family:"Do Hyeon",sans-serif;font-weight:400;font-size:40px;line-height:1.1;font-variant-numeric:tabular-nums}
@@ -121,6 +121,9 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:4px solid
 .adm .chips label{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:2px solid var(--line);border-radius:22px;cursor:pointer;font-size:16px}
 .adm .chips input{width:20px;min-height:20px;height:20px;margin:0}
 .adm .chips label:has(input:checked){border-color:var(--blueInk);background:var(--soft);font-weight:700}
+.quick{margin:28px 0 0;padding:18px 20px;border:2px solid var(--line);border-radius:18px}
+.quick h2{font-size:26px}
+.quick p{margin:0 0 12px}
 .pin{max-width:320px}
 .pin input{width:100%;min-height:64px;font-size:28px;text-align:center;letter-spacing:.3em;border:2px solid var(--line);border-radius:14px;background:var(--bg);margin:6px 0 14px}
 @media(max-width:600px){.adm .lab{grid-template-columns:minmax(0,1fr);gap:2px}.adm table{font-size:15px}}
@@ -385,19 +388,25 @@ function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';cl
 /* ---------- 화면 ---------- */
 const body=$('#body');
 function dots(n){$('#dots').innerHTML=Q.map((_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}
-function setStep(step,crumb){S.step=step;$('#crumb').textContent=crumb;$('#talk').hidden=step!=='q';body.scrollTop=0;idle()}
+function setStep(step,crumb){S.step=step;$('#crumb').textContent=crumb;$('#talk').hidden=!['q','home','apt'].includes(step);body.scrollTop=0;idle()}
 
 function home(){
- stopVoice();S.qi=0;S.ans={};S.x=new Set();S.services=[];S.said='';S.sess=null;
+ stopVoice();S.qi=0;S.ans={};S.x=new Set();S.services=[];S.said='';S.sess=null;S.aptCtx=null;
  setStep('home','처음 화면');dots(0);
  $('.org span').textContent=CFG.org;$('#say').textContent='안녕하세요! 받을 수 있는 복지 서비스를 쉽게 찾아 드릴게요.';S.lastSay=$('#say').textContent;
  body.innerHTML=`<h1>받을 수 있는 복지 서비스, 말로 물어보세요</h1>
  <p class="lead">질문 다섯 개에 답하시면 맞는 서비스를 찾아서, 가실 창구를 그림으로 뽑아 드려요.</p>
  <ol class="steps"><li><span class="num">1</span>개인정보 이용에 동의해요</li><li><span class="num">2</span>도우미의 질문에 말이나 버튼으로 답해요</li><li><span class="num">3</span>창구 번호와 약도가 담긴 안내지를 받아요</li></ol>
  <button class="big" id="go" type="button">시작하기</button>
+ <div class="quick"><h2>담당 복지플래너 창구만 찾으세요?</h2>
+ <p>아래 마이크를 누르고 <b>"${esc(exAddr())}"</b>처럼 사는 아파트와 동을 말씀하시면 바로 알려 드려요.</p>
+ <button class="ghost" id="byHome" type="button">단지와 동을 눌러서 찾기</button>
+ <p class="note" style="margin-top:10px">호수는 말씀하지 않으셔도 돼요. 말씀하셔도 바로 지우고, 단지와 동은 창구를 찾는 데만 써요.${!inClaude&&(window.SpeechRecognition||window.webkitSpeechRecognition)?' 목소리는 브라우저의 음성 인식(구글)을 거쳐 글자로 바뀌어요.':''}</p></div>
  <p class="note" style="margin-top:22px">센터 이름, 창구 배치, 단지 이름, 서비스 조건은 데모용 예시입니다. 대화 내용은 저장하지 않습니다.</p>
  <button class="ghost" id="adm" type="button" style="margin-top:8px">직원 설정</button>`;
  $('#adm').onclick=pinScreen;
+ $('#heard').textContent='';
+ $('#byHome').onclick=()=>{S.sess={done:0,print:0,mode:{touch:1}};track('start');track('h',new Date().getHours());track('mode','touch');aptStep(false)};
  $('#go').onclick=()=>{S.sess={done:0,print:0,mode:{}};track('start');track('h',new Date().getHours());consent()};
 }
 
@@ -405,7 +414,7 @@ function consent(){
  setStep('consent','시작 전 확인');
  body.innerHTML=`<h1>시작하기 전에 확인해 주세요</h1>
  <dl class="consent">
-  <div><dt>묻지 않아요</dt><dd>이름, 전화번호, 주민등록번호, 주소는 묻지 않아요. 말씀하셔도 자동으로 지우고 AI에 보내지 않아요.</dd></div>
+  <div><dt>묻지 않아요</dt><dd>이름, 전화번호, 주민등록번호, 호수까지 적힌 주소는 묻지 않아요. 말씀하셔도 자동으로 지우고 AI에 보내지 않아요.</dd></div>
   <div><dt>여쭤봐요</dt><dd>나이대, 함께 사는 사람, 살림 형편, 장애·임신·자녀 여부. 서비스 찾기에만 써요.</dd></div>
   <div><dt>남기지 않아요</dt><dd>안내가 끝나거나 2분 동안 쓰지 않으면 바로 지워요.</dd></div>
   ${!inClaude&&(window.SpeechRecognition||window.webkitSpeechRecognition)?'<div><dt>말로 답할 때</dt><dd>목소리는 브라우저의 음성 인식(구글)을 거쳐 글자로 바뀌어요. 원하지 않으시면 버튼으로 답해 주세요.</dd></div>':''}
@@ -430,7 +439,7 @@ function ask(i,pre=''){
  say((pre?pre+' ':'')+q.s);
 }
 
-function useMode(m){if(S.sess&&!S.sess.mode[m]){S.sess.mode[m]=1;track('mode',m)}}
+function useMode(m){if(!S.sess&&S.step==='home'){S.sess={done:0,print:0,mode:{}};track('start');track('h',new Date().getHours())}if(S.sess&&!S.sess.mode[m]){S.sess.mode[m]=1;track('mode',m)}}
 function pick(ks,fromTap){
  const q=Q[S.qi];if(fromTap)useMode('touch');
  if(q.multi){
@@ -448,6 +457,9 @@ function pick(ks,fromTap){
 
 /* 말·글 답변 해석: 핵심어 → 숫자(나이) → AI */
 async function understand(text,src){
+ if(!busy&&(S.step==='home'||S.step==='apt')&&text.trim()){useMode(src||'text');
+  if(!findGo(text))say(S.step==='home'?'죄송해요, 사시는 곳을 찾지 못했어요. 아파트 이름과 동을 말씀해 주시거나, 시작하기를 눌러 주세요.':'죄송해요, 잘 못 알아들었어요. 아래 버튼에서 골라 주시겠어요?');
+  return}
  if(busy||S.step!=='q')return;
  text=text.trim();if(!text)return;useMode(src||'text');
  const sc=scrub(text);text=sc.text;S.said+=' '+text;
@@ -503,30 +515,30 @@ function general(){
 
 /* ---------- 해당 서비스가 없을 때: 단지 → 동 → 담당 복지플래너 창구 ---------- */
 function aptStep(noMatch){
- setStep('apt','담당 복지플래너 찾기');dots(Q.length);
+ setStep('apt','담당 복지플래너 찾기');dots(Q.length);S.aptCtx=null;$('#heard').textContent='';
  const apts=[...new Set(CFG.apts.map(a=>a.apt))];
  body.innerHTML=`<h1>사시는 아파트 단지를 골라 주세요</h1>
  <p class="lead">${noMatch?'딱 맞는 제도는 찾지 못했어요. 우리 동네를 맡은 복지플래너가 형편에 맞는 도움을 함께 찾아 드려요.':'우리 동네를 맡은 복지플래너를 찾아 드려요.'}</p>
  <div class="opts">${apts.map((a,i)=>`<button class="opt" type="button" data-i="${i}"><b>${esc(a)}</b></button>`).join('')}<button class="opt" type="button" data-i="-1"><b>잘 모르겠어요</b><span>상담 창구로 안내해요</span></button></div>
  <div class="row" style="margin-top:22px"><button class="ghost" id="quit" type="button">처음으로</button></div>`;
- body.querySelectorAll('.opt').forEach(b=>b.onclick=()=>+b.dataset.i<0?plannerResult(null):dongStep(apts[+b.dataset.i]));
+ body.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{useMode('touch');+b.dataset.i<0?plannerResult(null):dongStep(apts[+b.dataset.i])});
  $('#quit').onclick=home;
  say(noMatch?'딱 맞는 제도는 찾지 못했어요. 대신 우리 동네 담당 복지플래너를 알려 드릴게요. 사시는 아파트 단지를 골라 주세요.':'우리 동네 담당 복지플래너를 찾아 드릴게요. 사시는 아파트 단지를 골라 주세요.');
 }
 function dongStep(apt){
- setStep('apt','담당 복지플래너 찾기');
+ setStep('apt','담당 복지플래너 찾기');S.aptCtx=apt;$('#heard').textContent='';
  const opts=[];CFG.apts.filter(a=>a.apt===apt).forEach(a=>String(a.dongs).split(/[,、]/).map(d=>d.trim()).filter(Boolean).forEach(d=>opts.push({d,w:+a.w})));
  body.innerHTML=`<h1>몇 동에 사세요?</h1><p class="lead">${esc(apt)}</p>
  <div class="opts">${opts.map((o,i)=>`<button class="opt" type="button" data-i="${i}"><b>${esc(o.d)}</b></button>`).join('')}</div>
  <div class="row" style="margin-top:22px"><button class="ghost" id="back" type="button">단지 다시 고르기</button><button class="ghost" id="quit" type="button">처음으로</button></div>`;
- body.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{const o=opts[+b.dataset.i];plannerResult({apt,d:o.d,w:o.w})});
+ body.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{useMode('touch');const o=opts[+b.dataset.i];plannerResult({apt,d:o.d,w:o.w})});
  $('#back').onclick=()=>aptStep(false);$('#quit').onclick=home;
  say('몇 동에 사세요? 호수는 말씀하지 않으셔도 돼요.');
 }
-function plannerResult(o){
+function plannerResult(o,how='담당 복지플래너'){
  if(!o){const f=[...CFG.wins].sort((a,b)=>a.n-b.n)[0]||{n:1};result([{id:'consult',w:+f.n,n:'복지 상담',d:'어디에 해당하는지 함께 살펴 드려요.',b:'신분증'}],[+f.n],`안내지를 준비했어요. ${f.n}번 창구로 가세요. 그곳에서 어떤 도움이 맞는지 함께 살펴 드려요. 아래 버튼을 눌러 안내지를 받아 가세요.`,'상담 안내');return}
  const short=o.apt.startsWith('아파트가 아니')?o.d:`${o.apt} ${o.d}`;
- result([{id:'planner',w:o.w,n:`${short} 담당 복지플래너`,d:'우리 동네를 맡은 사회복지 공무원이에요. 지금 받을 수 있는 제도가 없어도 형편을 듣고 도울 방법을 함께 찾아 드려요.',b:'신분증'}],[o.w],`안내지를 준비했어요. ${o.w}번 창구로 가세요. 그곳에 우리 동네 담당 복지플래너가 있어요. 아래 버튼을 눌러 안내지를 받아 가세요.`,'담당 복지플래너');
+ result([{id:'planner',w:o.w,n:`${short} 담당 복지플래너`,d:'우리 동네를 맡은 사회복지 공무원이에요. 지금 받을 수 있는 제도가 없어도 형편을 듣고 도울 방법을 함께 찾아 드려요.',b:'신분증'}],[o.w],`안내지를 준비했어요. ${o.w}번 창구로 가세요. 그곳에 우리 동네 담당 복지플래너가 있어요. 아래 버튼을 눌러 안내지를 받아 가세요.`,how);
 }
 
 function result(list,wins,speech,crumb,isGen){
@@ -712,7 +724,7 @@ function stAgg(from,to){
  return A;
 }
 const MODE={touch:'버튼을 눌러 답함',voice:'말(음성)로 답함',text:'글자로 써서 답함'};
-const ROUTE_NOTE={'안내 결과':'맞춤 서비스 안내','담당 복지플래너':'담당 복지플래너 안내 (맞는 제도 없음 또는 직접 찾기)','상담 안내':'복지 상담 창구 안내 (단지를 모름)','창구 전체 안내':'창구 전체 안내 (질문 없이)'};
+const ROUTE_NOTE={'동·호로 바로 안내':'동·호로 바로 담당 창구 안내 (질문 없이)','안내 결과':'맞춤 서비스 안내','담당 복지플래너':'담당 복지플래너 안내 (맞는 제도 없음 또는 직접 찾기)','상담 안내':'복지 상담 창구 안내 (단지를 모름)','창구 전체 안내':'창구 전체 안내 (질문 없이)'};
 const pct=(a,b)=>b?Math.round(a/b*100)+'%':'-';
 function stPeriods(){
  const t=new Date(),y=t.getFullYear(),m=t.getMonth(),D=(yy,mm,dd)=>dkey(new Date(yy,mm,dd)),today=dkey(t);
@@ -741,6 +753,7 @@ function statsView(from,to,label){
   <div><span>이용 시작</span><b>${A.start}</b><small>시작하기를 누른 수</small></div>
   <div><span>끝까지 안내받음</span><b>${A.done}</b><small>시작의 ${pct(A.done,A.start)}</small></div>
   <div><span>안내지 인쇄</span><b>${A.print}</b><small>안내받은 분의 ${pct(A.print,A.done)}</small></div>
+  <div><span>동·호로 바로 안내</span><b>${A.route['동·호로 바로 안내']||0}</b><small>끝까지 안내의 ${pct(A.route['동·호로 바로 안내']||0,A.done)}</small></div>
   <div><span>중간에 그만둠</span><b>${Math.max(0,A.start-A.done)}</b><small>시작의 ${pct(Math.max(0,A.start-A.done),A.start)}</small></div>
  </div>
  <section><h2>많이 안내된 서비스</h2>${bars(rank(A.svc).slice(0,15))}</section>
@@ -768,7 +781,7 @@ async function stCsv(A,label,span){
  const rank=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]);
  const t=new Date(),made=`${dkey(t)} ${pad2(t.getHours())}:${pad2(t.getMinutes())}`;
  row('복지 안내 키오스크 이용 통계');row('기관',CFG.org);row('기간',`${label} (${span})`);row('만든 때',made);row('비고','개인정보와 대화 내용은 저장하지 않고 횟수만 집계');row();
- row('[요약]');row('항목','값');row('이용 시작',A.start);row('끝까지 안내받음',A.done);row('끝까지 안내 비율',pct(A.done,A.start));row('안내지 인쇄',A.print);row('인쇄 비율(안내받은 분 중)',pct(A.print,A.done));row('중간에 그만둠',Math.max(0,A.start-A.done));row('AI 호출',A.ai);row('AI 응답 실패',A.aiFail);row();
+ row('[요약]');row('항목','값');row('이용 시작',A.start);row('끝까지 안내받음',A.done);row('끝까지 안내 비율',pct(A.done,A.start));row('안내지 인쇄',A.print);row('인쇄 비율(안내받은 분 중)',pct(A.print,A.done));row('중간에 그만둠',Math.max(0,A.start-A.done));row('동·호로 바로 안내',A.route['동·호로 바로 안내']||0);row('AI 호출',A.ai);row('AI 응답 실패',A.aiFail);row();
  row('[날짜별]');row('날짜','이용 시작','끝까지 안내','안내지 인쇄');A.days.forEach(r=>row(...r));row('합계',A.start,A.done,A.print);row();
  row('[시간대별 (시작 시각 기준)]');row('시간대','이용 시작');for(let h=0;h<24;h++)if(A.h[h])row(`${pad2(h)}시~${pad2(h+1)}시`,A.h[h]);row();
  row('[많이 안내된 서비스]');row('순위','서비스','안내 횟수');rank(A.svc).forEach(([k,n],i)=>row(i+1,k,n));row();
@@ -778,6 +791,53 @@ async function stCsv(A,label,span){
  const data='﻿'+L.join('\r\n'),filename=`kiosk-stats_${dkey(t)}.csv`;
  if(dl){try{await dl.save({filename,data})}catch(e){}return}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));a.download=filename;document.body.appendChild(a);a.click();a.remove();
+}
+
+/* ---------- 동·호로 바로 찾기 ----------
+   말이나 글에서 단지 이름과 동(통) 번호만 뽑아 담당 창구를 찾습니다.
+   호수는 쓰지 않고, 원래 말은 화면·통계·AI 어디에도 남기지 않습니다. */
+const KN={일:1,이:2,삼:3,사:4,오:5,육:6,륙:6,칠:7,팔:8,구:9};
+function knNum(s){/* 백일 → 101, 이백삼 → 203, 십이 → 12 */
+ let n=0,m=s.match(/^(?:([일이삼사오육륙칠팔구]?)백)?(?:([일이삼사오육륙칠팔구]?)십)?([일이삼사오육륙칠팔구])?$/);
+ if(!m||!s)return null;if(/백/.test(s))n+=100*(m[1]?KN[m[1]]:1);if(/십/.test(s))n+=10*(m[2]?KN[m[2]]:1);if(m[3])n+=KN[m[3]];return n||null;
+}
+const fNorm=s=>String(s).replace(/\s+/g,'').replace(/아파트/g,'').replace(/([일이삼사오육륙칠팔구십]+)단지/g,(a,k)=>(knNum(k)||k)+'단지');
+const isHouse=a=>/^아파트가 아니/.test(a);
+function fEntries(){const out=[];CFG.apts.forEach(a=>String(a.dongs).split(/[,、]/).map(d=>d.trim()).filter(Boolean).forEach(d=>{
+ const r=d.match(/(\d+)\s*~\s*(\d+)\s*통/),n=d.match(/(\d+)/);
+ out.push({apt:a.apt,d,w:+a.w,house:isHouse(a.apt),lo:r?+r[1]:n?+n[1]:NaN,hi:r?+r[2]:n?+n[1]:NaN,tong:/통/.test(d)})}));return out}
+function aptHit(apt,T){
+ if(isHouse(apt))return false;const n=fNorm(apt);if(n&&T.includes(n))return true;
+ const tk=String(apt).split(/\s+/).map(fNorm).filter(Boolean);
+ return tk.length>0&&tk.every(t=>T.includes(t)||(!/\d/.test(t)&&t.length>=3&&T.includes(t.slice(0,2))));
+}
+function findHome(raw){
+ const T=fNorm(raw),E=fEntries(),apts=[...new Set(E.filter(e=>!e.house).map(e=>e.apt))].filter(a=>aptHit(a,T));
+ if(S.aptCtx&&!apts.length)apts.push(S.aptCtx);
+ const nums=t=>{const v=[];for(const m of String(raw).matchAll(new RegExp('(?<![가-힣0-9])(\\d+|[일이삼사오육륙칠팔구십백]+)\\s*'+t,'g'))){const n=/\d/.test(m[1])?+m[1]:(apts.length?knNum(m[1]):null);if(n)v.push(n)}return v};
+ const ds=nums('동'),ts=nums('통');
+ let c=E.filter(e=>!e.tong&&!e.house&&ds.some(n=>n>=e.lo&&n<=e.hi)&&(!apts.length||apts.includes(e.apt)));
+ if(!c.length&&ts.length)c=E.filter(e=>e.tong&&ts.some(n=>n>=e.lo&&n<=e.hi));
+ if(!c.length&&apts.length===1)return{apt:apts[0]};
+ return{c};
+}
+function exAddr(){const e=fEntries().find(e=>!e.house&&!e.tong);return e?`${e.apt} ${e.d}`:'○○아파트 101동'}
+function findGo(raw){
+ const r=findHome(raw);$('#heard').textContent='';
+ if(!S.sess){S.sess={done:0,print:0,mode:{}};track('start');track('h',new Date().getHours())}
+ if(r.apt){dongStep(r.apt);return true}
+ if(r.c.length===1){plannerResult(r.c[0],'동·호로 바로 안내');return true}
+ if(r.c.length>1){pickApt(r.c);return true}
+ return false;
+}
+function pickApt(c){
+ setStep('apt','담당 복지플래너 찾기');S.aptCtx=null;
+ body.innerHTML=`<h1>어느 단지에 사세요?</h1><p class="lead">같은 동 번호가 여러 단지에 있어요.</p>
+ <div class="opts">${c.map((o,i)=>`<button class="opt" type="button" data-i="${i}"><b>${esc(o.apt)}</b><span>${esc(o.d)}</span></button>`).join('')}</div>
+ <div class="row" style="margin-top:22px"><button class="ghost" id="back" type="button">단지 목록에서 고르기</button><button class="ghost" id="quit" type="button">처음으로</button></div>`;
+ body.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{useMode('touch');plannerResult(c[+b.dataset.i],'동·호로 바로 안내')});
+ $('#back').onclick=()=>aptStep(false);$('#quit').onclick=home;
+ say('같은 동 번호가 여러 단지에 있어요. 사시는 단지를 골라 주세요.');
 }
 
 /* 2분 동안 쓰지 않으면 처음으로 (입력 정보 삭제) */
