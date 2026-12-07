@@ -723,7 +723,7 @@ function extResult(o,p){
  setStep('result','다른 기관 안내');dots(0);$('#heard').textContent='';
  if(S.sess){if(!S.sess.done){S.sess.done=1;track('done')}track('route','다른 기관 안내');track('org',o.name);track('svc',`[${o.name}] ${p.n}`)}
  S.slip=extSlip(o,p);
- const row=(k,v)=>v&&String(v).trim()?`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`:'',dp=deptOf(o,p),tel=(dp&&String(dp.phone).trim())||o.phone;
+ const row=(k,v)=>v&&String(v).trim()?`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`:'',dp=deptOf(o,p),tel=String(p.tel||'').trim()||(dp&&String(dp.phone).trim())||o.phone;
  body.innerHTML=`<div class="result"><div>
  <h1>이 업무는 ${esc(o.name)}에서 해요</h1><p class="lead">${esc(p.n)}${p.d?` · ${esc(p.d)}`:''}</p>
  <div class="row" style="margin-bottom:18px"><button class="big" id="print" type="button">안내지 받기</button><button class="ghost" id="again" type="button">처음으로</button></div>
@@ -735,7 +735,7 @@ function extResult(o,p){
 }
 function extSlip(o,p){
  const d=new Date(),pad=n=>String(n).padStart(2,'0'),when=`${d.getFullYear()}.${pad(d.getMonth()+1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
- const ln=(k,v)=>v&&String(v).trim()?`<div class="it"><b>${k}</b><div>${esc(v)}</div></div>`:'',dp=deptOf(o,p),tel=(dp&&String(dp.phone).trim())||o.phone,dn=dp?dp.name:p.dept;
+ const ln=(k,v)=>v&&String(v).trim()?`<div class="it"><b>${k}</b><div>${esc(v)}</div></div>`:'',dp=deptOf(o,p),tel=String(p.tel||'').trim()||(dp&&String(dp.phone).trim())||o.phone,dn=dp?dp.name:p.dept;
  return `<div class="rc"><div class="h"><div>${esc(CFG.org)}</div><div class="t">다른 기관 안내지</div><div>${when}</div></div>
  <div class="go"><span class="n" style="font-size:34px">➜</span><span><span>가실 곳</span><b>${esc(o.name)}</b><b>${esc([dp&&dp.floor,dn].filter(x=>x&&String(x).trim()).join(' '))}</b>${tel?`<span>☎ ${esc(tel)}</span>`:''}</span></div>
  ${ln('업무',p.n+(p.d?` · ${p.d}`:''))}${ln('주소',o.place)}${ln('운영 시간',o.hours)}
@@ -747,16 +747,16 @@ function orgEd(D){
  const f=(i,k,lab,ph)=>`<label class="lab">${lab} <input data-og="${i}" data-of="${k}" value="${esc(D.orgs[i][k]??'')}"${ph?` placeholder="${esc(ph)}"`:''}></label>`;
  return D.orgs.map((o,i)=>`<details class="sv" data-oid="${esc(o.id)}"${ogOpen.has(o.id)?' open':''}><summary><span class="svn">${esc(o.name||'(이름 없음)')}</span><small>${(o.progs||[]).length}가지 업무</small></summary>
  ${f(i,'name','기관 이름','예: ○○구보건소')}${f(i,'place','주소','도로명 주소, 찾아가는 길')}${f(i,'phone','대표 전화','부서 전화가 없을 때 씀')}${f(i,'hours','운영 시간','예: 평일 9:00~18:00')}
- <h3>부서·팀</h3><p class="note">층과 전화번호는 부서·팀마다 적어요. 업무마다 담당 부서·팀을 고르면 안내지에 "기관 층 부서 + 전화"가 나와요.</p>
+ <h3>부서·팀</h3><p class="note">층은 부서·팀마다 적어요. 전화는 업무마다 담당 전화를 적으면 그 번호가 먼저 나오고, 비어 있으면 부서·팀 전화, 그것도 없으면 대표 전화가 나와요. 담당자 이름은 적지 않아요(인사이동·개인정보).</p>
  <div class="scroll"><table><thead><tr><th>층</th><th>부서·팀 이름</th><th>전화</th><th></th></tr></thead><tbody>
  ${(o.depts||[]).map((d,j)=>`<tr><td><input class="n" data-dg="${i},${j}" data-df="floor" value="${esc(d.floor??'')}" placeholder="3층"></td><td><input data-dg="${i},${j}" data-df="name" value="${esc(d.name??'')}" placeholder="건강증진과"></td><td><input data-dg="${i},${j}" data-df="phone" value="${esc(d.phone??'')}"></td><td><button class="del" type="button" data-ddel="${i},${j}">삭제</button></td></tr>`).join('')}
  </tbody></table></div><button class="ghost" type="button" data-dadd="${i}">부서·팀 추가</button>
  <h3>업무</h3>
- <div class="scroll"><table><thead><tr><th>업무 이름</th><th>쉬운 설명</th><th>담당 부서·팀</th><th>핵심어 (쉼표로)</th><th></th></tr></thead><tbody>
+ <div class="scroll"><table><thead><tr><th>업무 이름</th><th>쉬운 설명</th><th>담당 부서·팀</th><th>담당 전화</th><th>핵심어 (쉼표로)</th><th></th></tr></thead><tbody>
  ${(o.progs||[]).map((p,j)=>{const names=(o.depts||[]).map(d=>String(d.name).trim()).filter(Boolean),has=!p.dept||names.includes(String(p.dept).trim());
   return `<tr><td><input data-pg="${i},${j}" data-pf="n" value="${esc(p.n??'')}"></td><td><input data-pg="${i},${j}" data-pf="d" value="${esc(p.d??'')}"></td>
   <td><select data-pg="${i},${j}" data-pf="dept"><option value="">(고르기)</option>${has?'':`<option selected value="${esc(p.dept)}">${esc(p.dept)} (목록에 없음)</option>`}${names.map(n=>`<option${n===String(p.dept).trim()?' selected':''}>${esc(n)}</option>`).join('')}</select></td>
-  <td><input data-pg="${i},${j}" data-pf="k" value="${esc(p.k??'')}"></td><td><button class="del" type="button" data-pdel="${i},${j}">삭제</button></td></tr>`}).join('')}
+  <td><input data-pg="${i},${j}" data-pf="tel" value="${esc(p.tel??'')}" inputmode="tel" placeholder="업무 담당 전화"></td><td><input data-pg="${i},${j}" data-pf="k" value="${esc(p.k??'')}"></td><td><button class="del" type="button" data-pdel="${i},${j}">삭제</button></td></tr>`}).join('')}
  </tbody></table></div>
  <div class="row"><button class="ghost" type="button" data-padd="${i}">업무 추가</button><button class="del" type="button" data-odel="${i}">이 기관 삭제</button></div></details>`).join('');
 }
@@ -769,9 +769,9 @@ function bindOrgEd(D){
  body.querySelectorAll('[data-dadd]').forEach(b=>b.onclick=()=>{const o=D.orgs[+b.dataset.dadd];o.depts=o.depts||[];o.depts.push({floor:'',name:'',phone:''});ogOpen.add(o.id);admin(D,'',true)});
  body.querySelectorAll('details[data-oid]').forEach(d=>d.ontoggle=()=>{d.open?ogOpen.add(d.dataset.oid):ogOpen.delete(d.dataset.oid)});
  body.querySelectorAll('[data-pdel]').forEach(b=>b.onclick=()=>{const[i,j]=b.dataset.pdel.split(',').map(Number);D.orgs[i].progs.splice(j,1);admin(D,'',true)});
- body.querySelectorAll('[data-padd]').forEach(b=>b.onclick=()=>{const o=D.orgs[+b.dataset.padd];o.progs=o.progs||[];o.progs.push({n:'',d:'',dept:'',k:''});ogOpen.add(o.id);admin(D,'',true)});
+ body.querySelectorAll('[data-padd]').forEach(b=>b.onclick=()=>{const o=D.orgs[+b.dataset.padd];o.progs=o.progs||[];o.progs.push({n:'',d:'',dept:'',tel:'',k:''});ogOpen.add(o.id);admin(D,'',true)});
  body.querySelectorAll('[data-odel]').forEach(b=>b.onclick=()=>{if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='한 번 더 누르면 삭제';return}D.orgs.splice(+b.dataset.odel,1);admin(D,'',true)});
- $('#ogAdd').onclick=()=>{const id='o'+Date.now().toString(36);D.orgs.push({id,name:'',place:'',phone:'',hours:'',depts:[{floor:'',name:'',phone:''}],progs:[{n:'',d:'',dept:'',k:''}]});ogOpen.add(id);admin(D,'',true)};
+ $('#ogAdd').onclick=()=>{const id='o'+Date.now().toString(36);D.orgs.push({id,name:'',place:'',phone:'',hours:'',depts:[{floor:'',name:'',phone:''}],progs:[{n:'',d:'',dept:'',tel:'',k:''}]});ogOpen.add(id);admin(D,'',true)};
  $('#ogCsv').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const n=importProgs(D,await f.text());admin(D,`<p class="note">업무 ${n}개를 가져왔어요. 맨 아래 저장을 눌러야 적용돼요.</p>`,true)}catch(err){toast('파일을 읽지 못했어요. 엑셀에서 "CSV UTF-8"로 저장해 주세요.')}};
  $('#ogExp').onclick=()=>exportProgs(D);
 }
@@ -783,7 +783,7 @@ function parseCsv(t){t=t.replace(/^﻿/,'');const rows=[];let r=[],v='',q=false;
   if(q){if(c==='"'){if(t[i+1]==='"'){v+='"';i++}else q=false}else v+=c}
   else if(c==='"')q=true;else if(c===','||c==='\t'){r.push(v);v=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(v);rows.push(r);r=[];v=''}else v+=c}
  if(v||r.length){r.push(v);rows.push(r)}return rows.filter(x=>x.some(c=>c.trim()))}
-const CSV_HEAD=['기관','업무 이름','쉬운 설명','핵심어','층','부서·팀','부서 전화','기관 주소','대표 전화','운영 시간'];
+const CSV_HEAD=['기관','업무 이름','쉬운 설명','핵심어','업무 담당 전화','층','부서·팀','부서 전화','기관 주소','대표 전화','운영 시간'];
 function importProgs(D,text){
  const rows=parseCsv(text);if(!rows.length)throw 0;
  const h=rows[0].map(s=>s.trim()),ix=k=>h.indexOf(k);if(ix('기관')<0||ix('업무 이름')<0)throw 0;
@@ -792,12 +792,12 @@ function importProgs(D,text){
   o.depts=o.depts||[];o.progs=o.progs||[];
   [['place','기관 주소'],['phone','대표 전화'],['hours','운영 시간']].forEach(([k,c])=>{const v=g(c);if(v)o[k]=v});
   const dn=g('부서·팀')||g('담당 부서');if(dn){let d=o.depts.find(x=>String(x.name).trim()===dn);if(!d){d={floor:'',name:dn,phone:''};o.depts.push(d)}if(g('층'))d.floor=g('층');if(g('부서 전화'))d.phone=g('부서 전화')}
-  const p={n:pn,d:g('쉬운 설명'),dept:dn,k:g('핵심어')},old=o.progs.find(x=>String(x.n).trim()===pn);old?Object.assign(old,p):o.progs.push(p);n++});
+  const p={n:pn,d:g('쉬운 설명'),dept:dn,k:g('핵심어')};if(g('업무 담당 전화'))p.tel=g('업무 담당 전화');const old=o.progs.find(x=>String(x.n).trim()===pn);old?Object.assign(old,p):o.progs.push(p);n++});
  return n;
 }
 async function exportProgs(D){
  const q=v=>{v=String(v??'');return/[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v},L=[CSV_HEAD.join(',')];
- D.orgs.forEach(o=>(o.progs||[]).forEach(p=>{const d=deptOf(o,p)||{};L.push([o.name,p.n,p.d,p.k,d.floor,p.dept,d.phone,o.place,o.phone,o.hours].map(q).join(','))}));
+ D.orgs.forEach(o=>(o.progs||[]).forEach(p=>{const d=deptOf(o,p)||{};L.push([o.name,p.n,p.d,p.k,p.tel,d.floor,p.dept,d.phone,o.place,o.phone,o.hours].map(q).join(','))}));
  const data='﻿'+L.join('\r\n'),filename='other-agency-programs.csv';
  if(dl){try{await dl.save({filename,data})}catch(e){}return}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));a.download=filename;document.body.appendChild(a);a.click();a.remove();
@@ -975,7 +975,7 @@ function admin(D,msg='',keep=false){
  <section><h2>다른 기관 업무 (보건소·구청 등)</h2><p class="note">우리 센터가 아닌 곳에서 하는 업무예요. 주민이 말하면 함께 찾아서 "○○보건소 3층 ○○과 + 전화"를 안내지로 뽑아 드려요. 이름을 누르면 펼쳐져요. 예시로 넣은 주소·층·부서·전화는 꼭 실제 값으로 바꿔 주세요.</p>
  ${orgEd(D)}
  <div class="row"><button class="ghost" type="button" id="ogAdd">기관 추가</button><label class="ghost" style="display:inline-flex;align-items:center;cursor:pointer">엑셀(CSV)에서 업무 가져오기<input id="ogCsv" type="file" accept=".csv,text/csv,.txt" hidden></label><button class="ghost" type="button" id="ogExp">업무 목록 엑셀(CSV)로 저장</button></div>
- <p class="note">엑셀 첫 줄 제목: 기관, 업무 이름, 쉬운 설명, 핵심어, 층, 부서·팀, 부서 전화, 기관 주소, 대표 전화, 운영 시간. 엑셀에서 "다른 이름으로 저장 → CSV UTF-8"로 저장해 올려 주세요. 같은 기관·같은 업무 이름이 있으면 고쳐 쓰고, 없으면 추가해요.</p></section>
+ <p class="note">엑셀 첫 줄 제목: 기관, 업무 이름, 쉬운 설명, 핵심어, 업무 담당 전화, 층, 부서·팀, 부서 전화, 기관 주소, 대표 전화, 운영 시간. 엑셀에서 "다른 이름으로 저장 → CSV UTF-8"로 저장해 올려 주세요. 같은 기관·같은 업무 이름이 있으면 고쳐 쓰고, 없으면 추가해요.</p></section>
  <section><h2>기본 정보</h2>
  <label class="lab">센터 이름 ${inp('top',0,'org',D.org)}</label>
  <label class="lab">문의 전화 ${inp('top',0,'phone',D.phone)}</label>
