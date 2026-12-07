@@ -26,6 +26,9 @@ button,input{font:inherit;color:inherit}
 .org{font-size:17px;opacity:.9;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .char{display:grid;place-items:end center;min-height:0}
 .char svg{width:min(100%,380px);height:100%;max-height:440px}
+.charImg{position:relative;width:min(100%,380px);height:100%;max-height:440px;animation:bob 3.2s ease-in-out infinite;transform-origin:50% 100%}
+.speaking .charImg{animation:nod .9s ease-in-out infinite}
+.charImg img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center bottom}
 .bubble{background:#fff;color:#121624;border-radius:22px;padding:18px 22px;font-size:22px;line-height:1.45;position:relative;min-height:3.4em;box-shadow:0 2px 0 #0002}
 .bubble::before{content:"";position:absolute;left:50%;top:-14px;border:14px solid transparent;border-top:0;border-bottom-color:#fff;transform:translateX(-50%)}
 .bubble .who{display:block;font-size:15px;color:#1d4ed8;font-weight:700;margin-bottom:2px}
@@ -124,6 +127,17 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:4px solid
 .quick{margin:28px 0 0;padding:18px 20px;border:2px solid var(--line);border-radius:18px}
 .quick h2{font-size:26px}
 .quick p{margin:0 0 12px}
+.adm .chSlots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:0 0 12px}
+.adm .chSlot{border:2px solid var(--line);border-radius:14px;padding:10px;display:grid;gap:6px;align-content:start}
+.adm .chSlot small{color:var(--mute);font-size:14px;overflow-wrap:anywhere}
+.adm .chSlot label,.adm .chSlot .del{min-height:44px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px}
+.adm .chTh{aspect-ratio:1;background:repeating-conic-gradient(#0000000d 0 25%,#0000 0 50%) 0 0/16px 16px;border-radius:10px;display:grid;place-items:center;color:var(--mute);font-size:15px;overflow:hidden}
+.adm .chTh img{width:100%;height:100%;object-fit:contain}
+.adm .mapT{margin:6px 0 10px}
+.adm .mapT button{min-height:48px;padding:0 14px;border:2px solid var(--line);border-radius:24px;background:none;cursor:pointer;font-size:16px}
+.adm .mapT button[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:var(--sunInk);font-weight:700}
+.adm .mapBox{max-width:640px;border:2px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.adm .mapBox svg{cursor:crosshair;touch-action:manipulation}
 .pin{max-width:320px}
 .pin input{width:100%;min-height:64px;font-size:28px;text-align:center;letter-spacing:.3em;border:2px solid var(--line);border-radius:14px;background:var(--bg);margin:6px 0 14px}
 @media(max-width:600px){.adm .lab{grid-template-columns:minmax(0,1fr);gap:2px}.adm table{font-size:15px}}
@@ -134,13 +148,13 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
 @keyframes bob{50%{transform:translateY(-5px)}}
 @keyframes nod{25%{transform:rotate(-1.5deg)}75%{transform:rotate(1.5deg)}}
 @media print{.stage,.top,.talk,.result>div:first-child,.toast{display:none!important}.app,.panel{display:block;height:auto}.body{overflow:visible;padding:0}.paper{filter:none}.rc{-webkit-mask:none;mask:none;max-width:80mm}@page{size:80mm auto;margin:3mm}}
-@media (prefers-reduced-motion:reduce){#bob,.speaking #bob,.mic.on{animation:none}}
+@media (prefers-reduced-motion:reduce){#bob,.speaking #bob,.mic.on,.charImg,.speaking .charImg{animation:none}}
 @media (max-width:900px){.result{grid-template-columns:minmax(0,1fr)}.paper{max-width:380px}}
 @media (max-width:760px){
  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:auto;min-height:100%}
  .stage{grid-template-columns:120px minmax(0,1fr);grid-template-rows:auto auto;gap:10px 14px;padding:14px 16px}
  .org{grid-column:1/-1}
- .char svg{max-height:160px}
+ .char svg,.charImg{max-height:160px}
  .bubble{font-size:19px;align-self:center}
  .bubble::before{left:-12px;top:50%;border:12px solid transparent;border-left:0;border-right-color:#fff;transform:translateY(-50%)}
  .body{overflow:visible}
@@ -156,6 +170,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
   <div class="org"><span>○○동 행정복지센터</span><span>AI 복지 안내</span></div>
   <div class="char">
    <!-- 캐릭터 교체: 이 SVG를 보유 캐릭터로 바꾸세요. 입은 id="mouthOpen"(벌림 크기), id="mouthClosed"(다문 입), 눈은 id="eyes"를 유지하면 립싱크·깜빡임이 그대로 동작합니다. -->
+   <div class="charImg" id="charImg" role="img" aria-label="복지 도우미 캐릭터" hidden></div>
    <svg viewBox="0 0 300 360" role="img" aria-label="복지 도우미 캐릭터">
     <ellipse cx="150" cy="350" rx="100" ry="10" fill="#0003"/>
     <g id="bob">
@@ -205,7 +220,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 /* ---------- 직원 설정: 창구·담당이 바뀌면 화면의 "직원 설정"에서 고칩니다 (이 기기에 저장) ---------- */
 const DEF={org:'○○동 행정복지센터',phone:'보건복지상담센터 129',pin:'1234',aiUrl:'',
  wins:[{n:1,name:'복지 상담',job:'기초생활보장, 긴급복지, 의료비 상담'},{n:2,name:'어르신·장애인',job:'기초연금, 돌봄, 장애인 지원'},{n:3,name:'아이·출산',job:'부모급여, 아동수당, 출산 지원'},{n:4,name:'일자리·청년',job:'노인일자리, 취업 지원, 청년 월세'},{n:5,name:'바우처·감면',job:'에너지바우처, 문화누리카드, 각종 감면'},{n:6,name:'복지플래너 1',job:'햇살마을 1단지, 주택가 1~5통 담당'},{n:7,name:'복지플래너 2',job:'햇살마을 2단지, 푸른숲아파트, 주택가 6~10통 담당'}],
- svcWin:{},
+ svcWin:{},map:null,char:null,
  apts:[{apt:'햇살마을 1단지',dongs:'101동, 102동, 103동, 104동, 105동',w:6},{apt:'햇살마을 2단지',dongs:'201동, 202동, 203동',w:7},{apt:'푸른숲아파트',dongs:'1동, 2동, 3동, 4동',w:7},{apt:'아파트가 아니에요 (주택·빌라)',dongs:'1~5통',w:6},{apt:'아파트가 아니에요 (주택·빌라)',dongs:'6~10통',w:7}]};
 const clone=o=>JSON.parse(JSON.stringify(o));
 let CFG=clone(DEF);
@@ -353,10 +368,11 @@ function frame(now){
  mOpen.setAttribute('opacity',v>.06?1:0);mClosed.setAttribute('opacity',v>.06?0:1);
  mo.setAttribute('ry',(3+v*15).toFixed(1));mo.setAttribute('rx',(17-round*6).toFixed(1));
  tg.setAttribute('cy',(2+v*9).toFixed(1));
+ charFrame(v);
  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-function blink(){eyes.setAttribute('transform','translate(0 150) scale(1 .12) translate(0 -150)');setTimeout(()=>eyes.removeAttribute('transform'),130);setTimeout(blink,2500+Math.random()*3000)}
+function blink(){eyes.setAttribute('transform','translate(0 150) scale(1 .12) translate(0 -150)');chBlink=true;setTimeout(()=>{eyes.removeAttribute('transform');chBlink=false},140);setTimeout(blink,2500+Math.random()*3000)}
 setTimeout(blink,2000);
 function startTalk(text){talkText=text;talkStart=performance.now();talking=true;stage.classList.add('speaking')}
 function endTalk(){talking=false;stage.classList.remove('speaking')}
@@ -562,8 +578,94 @@ function result(list,wins,speech,crumb,isGen){
  say(speech);
 }
 
+/* ---------- 직원이 올린 약도 ----------
+   CFG.map={img:'data:image/jpeg…',w,h,here:[x,y],pts:{창구번호:[x,y]}}  (x,y는 그림 안 0~1 비율)
+   올린 그림은 긴 쪽 1000px, 흑백으로 줄여 저장(감열 인쇄용·저장 용량 절약). */
+async function loadMapImg(file){
+ const url=URL.createObjectURL(file),im=new Image();
+ try{await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=url})}finally{setTimeout(()=>URL.revokeObjectURL(url),1000)}
+ const k=Math.min(1,1000/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.round(im.naturalWidth*k),h=Math.round(im.naturalHeight*k);
+ const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
+ g.fillStyle='#fff';g.fillRect(0,0,w,h);g.filter='grayscale(1) contrast(1.2)';g.drawImage(im,0,0,w,h);
+ return{img:c.toDataURL('image/jpeg',.8),w,h};
+}
+function mapCustom(M,wins,ed){
+ const W=M.w,H=M.h,u=Math.max(W,H)/100,pt=p=>p?[p[0]*W,p[1]*H]:null,P=n=>pt(M.pts&&M.pts[n]);
+ const here=pt(M.here),f=v=>v.toFixed(1);
+ const show=ed?ed.all.filter(n=>P(n)):wins.filter(n=>P(n));
+ if(!ed&&!P(wins[0]))return null;/* 첫 창구를 안 찍었으면 기본 그림 */
+ const prim=ed?null:(P(wins[0])?wins[0]:null);
+ let arrow='';
+ if(prim!=null&&here){const [x1,y1]=here,[x2,y2]=P(prim),d=Math.hypot(x2-x1,y2-y1)||1,cut=7.5*u,ex=x2-(x2-x1)/d*cut,ey=y2-(y2-y1)/d*cut;
+  if(d>cut+3*u)arrow=`<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(ex)}" y2="${f(ey)}" stroke="#fff" stroke-width="${f(2.6*u)}" stroke-linecap="round"/>
+  <line x1="${f(x1)}" y1="${f(y1)}" x2="${f(ex)}" y2="${f(ey)}" stroke="#111" stroke-width="${f(1.1*u)}" stroke-dasharray="${f(2.6*u)} ${f(1.6*u)}" stroke-linecap="round" marker-end="url(#mk)"/>`}
+ const dot=(n,big,sel)=>{const [x,y]=P(n),r=(big?5.5:4.2)*u;
+  return `${sel?`<circle cx="${f(x)}" cy="${f(y)}" r="${f(r+2*u)}" fill="none" stroke="#e11d48" stroke-width="${f(.9*u)}" stroke-dasharray="${f(1.5*u)} ${f(1*u)}"/>`:''}<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${big?'#111':'#fff'}" stroke="${big?'#fff':'#111'}" stroke-width="${f((big?.9:1)*u)}"/><text x="${f(x)}" y="${f(y+r*.42)}" text-anchor="middle" font-size="${f(r*1.25)}" fill="${big?'#fff':'#111'}">${esc(n)}</text>`};
+ const lab=`font-family="Noto Sans KR,sans-serif" font-weight="700" paint-order="stroke" stroke="#fff" stroke-width="${f(1.2*u)}" stroke-linejoin="round"`;
+ const hereMk=here?`<circle cx="${f(here[0])}" cy="${f(here[1])}" r="${f(2.4*u)}" fill="#e11d48" stroke="#fff" stroke-width="${f(.8*u)}"/>${ed&&ed.sel==='here'?`<circle cx="${f(here[0])}" cy="${f(here[1])}" r="${f(4.6*u)}" fill="none" stroke="#e11d48" stroke-width="${f(.9*u)}" stroke-dasharray="${f(1.5*u)} ${f(1*u)}"/>`:''}<text x="${f(here[0]+(here[0]>W*.7?-3.6*u:3.6*u))}" y="${f(here[1]+1.4*u)}" text-anchor="${here[0]>W*.7?'end':'start'}" font-size="${f(4*u)}" fill="#e11d48" ${lab}>지금 여기</text>`:'';
+ const order=ed?show:[...show.filter(n=>n!==prim),...show.filter(n=>n===prim)];
+ return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="창구 가는 길 약도" style="display:block;font-family:'Do Hyeon',sans-serif"${ed?' class="mapEdSvg"':''}>
+ <defs><marker id="mk" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#111" stroke="#fff" stroke-width="1.2"/></marker></defs>
+ <image href="${M.img}" width="${W}" height="${H}"/><rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="#111" stroke-width="${f(.6*u)}"/>
+ ${arrow}${order.map(n=>dot(n,!ed&&n===prim,ed&&ed.sel===String(n))).join('')}${hereMk}</svg>`;
+}
+let mapSel='here';
+function mapEd(D){
+ const box=$('#mapEd');if(!box)return;const M=D.map,ws=[...D.wins].map(w=>+w.n).filter(n=>n>0).sort((a,b)=>a-b);
+ if(!M||!M.img){box.innerHTML=`<p class="note">지금은 기본 그림을 써요. 층 평면도, 손으로 그린 그림, 사진을 올리면 안내지에 그 그림이 들어가요.</p>`;return}
+ const done=k=>k==='here'?!!M.here:!!(M.pts&&M.pts[k]);
+ const T=['here',...ws.map(String)];if(!T.includes(mapSel))mapSel='here';
+ box.innerHTML=`<p class="note">아래에서 찍을 곳을 고르고 그림 위를 누르세요. 한 곳을 찍으면 다음 곳으로 넘어가요. 잘못 찍었으면 다시 고르고 다시 누르면 돼요.</p>
+ <div class="chips mapT">${T.map(k=>`<button type="button" data-mt="${k}" aria-pressed="${k===mapSel}">${done(k)?'✓ ':''}${k==='here'?'지금 여기 (키오스크)':k+'번 창구'}</button>`).join('')}</div>
+ <div class="mapBox">${mapCustom(M,[],{all:ws,sel:mapSel})}</div>
+ ${T.filter(k=>!done(k)).length?`<p class="note">아직 안 찍은 곳: ${T.filter(k=>!done(k)).map(k=>k==='here'?'지금 여기':k+'번').join(', ')}. 안 찍은 창구로 안내할 때는 기본 그림을 써요.</p>`:'<p class="note">모두 찍었어요. 맨 아래 저장을 눌러 주세요.</p>'}`;
+ box.querySelectorAll('[data-mt]').forEach(b=>b.onclick=()=>{mapSel=b.dataset.mt;mapEd(D)});
+ const sv=box.querySelector('svg');
+ sv.onclick=e=>{const r=sv.getBoundingClientRect(),x=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y=Math.min(1,Math.max(0,(e.clientY-r.top)/r.height)),p=[+x.toFixed(4),+y.toFixed(4)];
+  if(mapSel==='here')M.here=p;else{M.pts=M.pts||{};M.pts[mapSel]=p}
+  const nx=T.slice(T.indexOf(mapSel)+1).concat(T).find(k=>!done(k));if(nx)mapSel=nx;mapEd(D)};
+}
+
+/* ---------- 캐릭터 그림 바꾸기 ----------
+   1) 직원 설정에서 올린 그림(CFG.char)  2) 이 화면 옆 "캐릭터" 폴더의 그림  3) 기본 SVG 캐릭터  순서로 씁니다.
+   폴더 파일 이름: 입다문얼굴.png(필수) 입벌린얼굴.png(필수) 입조금벌린얼굴.png 눈감은얼굴.png(선택)
+   모두 같은 캔버스 크기, 같은 캐릭터 위치, 배경 투명 PNG. 말할 때 입 모양에 맞춰 그림을 바꿔 보여 줍니다. */
+const CH_KEYS=[['c','입다문얼굴','입 다문 얼굴',1],['o','입벌린얼굴','입 벌린 얼굴',1],['h','입조금벌린얼굴','입 조금 벌린 얼굴',0],['b','눈감은얼굴','눈 감은 얼굴',0]];
+let CH=null,CH_SRC='기본',CH_FOLDER=null;
+function probeImg(src){return new Promise(ok=>{const i=new Image();i.onload=()=>ok(i.naturalWidth?src:null);i.onerror=()=>ok(null);i.src=src})}
+async function loadCharFolder(){
+ if(inClaude)return null;
+ const r={};for(const[k,f]of CH_KEYS){r[k]=await probeImg(`캐릭터/${f}.png?v=${Date.now()}`);if(k==='c'&&!r.c)return null}
+ return r.c&&r.o?r:null;
+}
+function applyChar(set){
+ const box=$('#charImg'),svg=$('.char svg');
+ const cfg=set!==undefined?set:CFG.char;
+ if(cfg&&cfg.c&&cfg.o){CH=cfg;CH_SRC='직원 설정'}else if(CH_FOLDER){CH=CH_FOLDER;CH_SRC='캐릭터 폴더'}else{CH=null;CH_SRC='기본'}
+ if(!CH){box.hidden=true;svg.style.display='';return}
+ box.innerHTML=CH_KEYS.map(([k])=>CH[k]?`<img data-k="${k}" src="${CH[k]}" alt="" style="opacity:${k==='c'?1:0}">`:'').join('');
+ box.hidden=false;svg.style.display='none';chShown='c';
+}
+let chShown='c',chBlink=false;
+function charFrame(v){
+ if(!CH)return;
+ let k=v>.42?'o':v>.12?(CH.h?'h':'o'):'c';
+ if(k==='c'&&chBlink&&CH.b)k='b';
+ if(k===chShown)return;chShown=k;
+ $('#charImg').querySelectorAll('img').forEach(i=>i.style.opacity=i.dataset.k===k?1:0);
+}
+async function loadCharImg(file){
+ const url=URL.createObjectURL(file),im=new Image();
+ try{await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=url})}finally{setTimeout(()=>URL.revokeObjectURL(url),1000)}
+ const k=Math.min(1,700/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.round(im.naturalWidth*k),h=Math.round(im.naturalHeight*k);
+ const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);
+ let d=c.toDataURL('image/webp',.9);if(!d.startsWith('data:image/webp'))d=c.toDataURL('image/png');
+ return{d,w:im.naturalWidth,h:im.naturalHeight};
+}
+
 /* ---------- 안내지(약도 + 창구번호) ---------- */
 function map(wins){
+ if(CFG.map&&CFG.map.img){const c=mapCustom(CFG.map,wins.map(Number));if(c)return c}
  const WS=[...CFG.wins].map(w=>+w.n).sort((a,b)=>a-b),N=Math.max(WS.length,1),sp=232/N,base=Math.min(14,sp/2-2);
  const X=w=>16+sp*(WS.indexOf(+w)+.5),here=[190,218];
  wins=wins.filter(w=>WS.includes(+w));
@@ -654,6 +756,14 @@ function admin(D,msg='',keep=false){
  <section><h2>창구</h2><div class="scroll"><table><thead><tr><th>번호</th><th>창구 이름</th><th>하는 일</th><th></th></tr></thead><tbody>
  ${D.wins.map((w,i)=>`<tr><td>${inp('wins',i,'n',w.n,'n')}</td><td>${inp('wins',i,'name',w.name)}</td><td>${inp('wins',i,'job',w.job)}</td><td><button class="del" type="button" data-del="wins" data-i="${i}">삭제</button></td></tr>`).join('')}
  </tbody></table></div><button class="ghost" type="button" data-add="wins">창구 추가</button></section>
+ <section><h2>캐릭터</h2><p class="note">같은 크기·같은 위치로 그린 그림을 올리면 도우미 캐릭터가 바뀌어요. 배경이 투명한 PNG가 가장 좋아요. 지금 쓰는 그림: <b id="chSrc"></b></p>
+ <div class="chSlots">${CH_KEYS.map(([k,f,l,req])=>`<div class="chSlot"><div class="chTh">${D.char&&D.char[k]?`<img src="${D.char[k]}" alt="">`:'<span>없음</span>'}</div><b>${l}</b><small>${req?'꼭 필요':'있으면 좋음'} · ${f}.png</small>
+  <label class="ghost">올리기<input type="file" data-ch="${k}" accept="image/png,image/webp,image/gif,image/jpeg" hidden></label>${D.char&&D.char[k]?`<button class="del" type="button" data-chdel="${k}">지우기</button>`:''}</div>`).join('')}</div>
+ <div class="row"><button class="ghost" id="chTalk" type="button">말하기 시험</button><button class="ghost" id="chBlink" type="button">깜빡임 시험</button></div>
+ <p class="note">왼쪽 캐릭터로 바로 확인할 수 있어요. 저장을 눌러야 계속 쓰여요. 미니PC에서는 C:\\welfare-kiosk\\캐릭터 폴더에 위 이름으로 파일을 넣어도 돼요. 여기에 올린 그림이 있으면 그 그림을 먼저 써요.</p>${D.char&&D.char.c&&!D.char.o||D.char&&D.char.o&&!D.char.c?'<p class="err">입 다문 얼굴과 입 벌린 얼굴을 둘 다 올려야 바뀌어요.</p>':''}${D.char&&D.char.warn?`<p class="err">${esc(D.char.warn)}</p>`:''}</section>
+ <section><h2>약도</h2><p class="note">안내지에 들어가는 그림이에요. 배치가 바뀌면 그림을 새로 올리거나 창구 자리만 다시 찍으면 돼요.</p>
+ <div id="mapEd"></div>
+ <div class="row"><label class="ghost" style="display:inline-flex;align-items:center;cursor:pointer">${D.map&&D.map.img?'다른 그림으로 바꾸기':'약도 그림 올리기'}<input id="mapImg" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden></label>${D.map&&D.map.img?'<button class="ghost" id="mapClr" type="button">기본 그림으로 되돌리기</button>':''}</div></section>
  <section><h2>아파트 단지·동별 담당 복지플래너</h2><p class="note">동은 쉼표로 나눠 적어 주세요. 예: 101동, 102동</p><div class="scroll"><table><thead><tr><th>단지 이름</th><th>동</th><th>창구</th><th></th></tr></thead><tbody>
  ${D.apts.map((a,i)=>`<tr><td>${inp('apts',i,'apt',a.apt)}</td><td>${inp('apts',i,'dongs',a.dongs)}</td><td>${inp('apts',i,'w',a.w,'n')}</td><td><button class="del" type="button" data-del="apts" data-i="${i}">삭제</button></td></tr>`).join('')}
  </tbody></table></div><button class="ghost" type="button" data-add="apts">줄 추가</button></section>
@@ -668,6 +778,19 @@ function admin(D,msg='',keep=false){
  <p class="note">AI 연결 주소는 비워 두면 기본 AI를 써요. 미니PC 중계 프로그램에서 열었다면(주소가 http://localhost:8787) 비워 두어도 자동으로 연결돼요. 다른 AI 플랫폼으로 바꿀 때 개발 담당자가 넣어요.</p></section>
  <div class="row"><button class="big" id="save" type="button">저장</button><button class="ghost" id="exp" type="button">설정 파일 저장</button><label class="ghost" style="display:inline-flex;align-items:center;cursor:pointer">설정 파일 불러오기<input id="imp" type="file" accept=".json,application/json" hidden></label><button class="ghost" id="reset" type="button">처음 값으로</button><button class="ghost" id="quit" type="button">닫기</button></div></div>`;
  if(keep)body.scrollTop=top;
+ mapEd(D);
+ applyChar(D.char||null);$('#chSrc').textContent=CH_SRC==='기본'?'기본 그림':CH_SRC==='직원 설정'?'여기에 올린 그림':'캐릭터 폴더의 그림';
+ body.querySelectorAll('[data-ch]').forEach(el=>el.onchange=async()=>{const f=el.files[0];if(!f)return;
+  try{const r=await loadCharImg(f),k=el.dataset.ch;D.char=Object.assign({},D.char||{});D.char[k]=r.d;D.char.dim=D.char.dim||{};D.char.dim[k]=[r.w,r.h];
+   const ds=Object.values(D.char.dim),a=ds.map(([w,h])=>(w/h).toFixed(2));D.char.warn=new Set(a).size>1?'올린 그림들의 가로·세로 비율이 달라요. 같은 캔버스 크기로 저장한 그림이어야 입이 제자리에서 움직여요.':'';
+   admin(D,'',true)}catch(err){toast('그림을 읽지 못했어요. PNG 파일로 올려 주세요.')}});
+ body.querySelectorAll('[data-chdel]').forEach(b=>b.onclick=()=>{const k=b.dataset.chdel;delete D.char[k];if(D.char.dim)delete D.char.dim[k];if(!['c','o','h','b'].some(x=>D.char[x]))D.char=null;admin(D,'',true)});
+ $('#chTalk').onclick=()=>say('안녕하세요! 받을 수 있는 복지 서비스를 쉽게 찾아 드릴게요.');
+ $('#chBlink').onclick=()=>{chBlink=true;eyes.setAttribute('transform','translate(0 150) scale(1 .12) translate(0 -150)');setTimeout(()=>{chBlink=false;eyes.removeAttribute('transform')},600)};
+ $('#mapImg').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{const m=await loadMapImg(f),old=D.map||{};D.map=Object.assign(m,{here:old.here||null,pts:old.pts||{}});mapSel='here';admin(D,'<p class="note">그림을 올렸어요. 지금 여기와 창구 자리를 찍고 저장을 눌러 주세요.</p>',true);const b=$('#mapEd');b&&b.scrollIntoView({block:'start'})}
+  catch(err){toast('그림을 읽지 못했어요. JPG나 PNG 파일로 올려 주세요.')}};
+ if($('#mapClr'))$('#mapClr').onclick=e=>{const b=e.currentTarget;if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='한 번 더 누르면 기본 그림으로';return}D.map=null;admin(D,'',true)};
  body.querySelectorAll('input[data-s]').forEach(el=>el.oninput=()=>{const {s,i,f}=el.dataset,v=el.value;
   if(s==='top')D[f]=v;else D[s][+i][f]=v});
  body.querySelectorAll('[data-sv]').forEach(el=>{const s=D.svcs[+el.dataset.sv];
@@ -681,7 +804,7 @@ function admin(D,msg='',keep=false){
   const el=body.querySelector(`details[data-id="${id}"] input`);if(el){el.scrollIntoView({block:'center'});el.focus()}};
  body.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{D[b.dataset.del].splice(+b.dataset.i,1);admin(D,'',true)});
  body.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{b.dataset.add==='wins'?D.wins.push({n:(Math.max(0,...D.wins.map(w=>+w.n||0))+1),name:'',job:''}):D.apts.push({apt:'',dongs:'',w:''});admin(D,'',true)});
- $('#quit').onclick=home;$('#toStats').onclick=()=>statsView();
+ $('#quit').onclick=()=>{applyChar();home()};$('#toStats').onclick=()=>{applyChar();statsView()};
  $('#reset').onclick=()=>admin(Object.assign(clone(DEF),{pin:D.pin}),'<p class="note">처음 값을 불러왔어요. 저장을 눌러야 적용돼요.</p>');
  $('#save').onclick=()=>{
   const nums=D.wins.map(w=>+w.n),err=[];
@@ -697,7 +820,8 @@ function admin(D,msg='',keep=false){
   if(!String(D.pin).trim())err.push('비밀번호를 비워 둘 수 없어요.');
   if(err.length){admin(D,`<p class="err">${err.map(esc).join('<br>')}</p>`);return}
   D.wins.forEach(w=>w.n=+w.n);D.apts.forEach(a=>a.w=+a.w);D.svcs.forEach(s=>{s.w=+s.w;s.n=String(s.n).trim();s.r=normR(s.r)});D.svcWin={};
-  CFG=clone(D);applyCfg();try{localStorage.setItem('wk-cfg',JSON.stringify(CFG))}catch(e){}
+  try{localStorage.setItem('wk-cfg',JSON.stringify(D))}catch(e){admin(D,'<p class="err">저장할 자리가 모자라요. 약도 그림을 더 작은 파일로 올려 주세요.</p>');return}
+  CFG=clone(D);applyCfg();
   admin(D,'<p class="note"><b>저장했어요.</b> 다음 안내부터 바로 적용돼요.</p>');
  };
  $('#exp').onclick=async()=>{const data=JSON.stringify(Object.assign(clone(D),{pin:undefined}),null,1);
@@ -906,6 +1030,7 @@ use('dictation').then(d=>{
  d.onFinal(({text})=>{heardBuf=(heardBuf+' '+text).trim();$('#heard').textContent='들은 말: '+scrub(heardBuf).text;clearTimeout(finT);finT=setTimeout(()=>d.stop().catch(()=>{}),1300)});
  d.onState(({state})=>{mic.classList.toggle('on',state==='listening');if(state==='idle'&&heardBuf){const t=heardBuf;heardBuf='';understand(t,'voice')}});
 });
+applyChar();loadCharFolder().then(r=>{CH_FOLDER=r;if(r&&S.step!=='admin')applyChar()});
 home();
 }
 </script>
