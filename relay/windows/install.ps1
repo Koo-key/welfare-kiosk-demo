@@ -57,6 +57,11 @@ try {
     }
   }
 
+  # 윈도우 앱 실행 제한(S 모드, 스마트 앱 컨트롤)이 켜져 있으면 서명 없는 중계 프로그램이 막힘 → 미리 알림
+  $cip = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -ErrorAction SilentlyContinue
+  if ($cip -and $cip.SkuPolicyRequired -eq 1) { Say '주의: 이 컴퓨터는 S 모드예요. AI 중계 프로그램이 실행되지 않아요. 설명서 9번을 봐 주세요.' 'Yellow' }
+  if ($cip -and ($cip.VerifiedAndReputablePolicyState -eq 1 -or $cip.VerifiedAndReputablePolicyState -eq 2)) { Say '주의: 스마트 앱 컨트롤이 켜져 있어요. AI 중계 프로그램이 막힐 수 있어요. 설명서 9번을 봐 주세요.' 'Yellow' }
+
   # 3) 바로가기 만들기
   $ws = New-Object -ComObject WScript.Shell
   $ps = "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe"

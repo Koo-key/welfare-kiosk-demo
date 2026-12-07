@@ -12,6 +12,20 @@ function L($m) {
 function Popup($m) {
   try { Add-Type -AssemblyName PresentationFramework; [System.Windows.MessageBox]::Show($m, '주민센터 키오스크') | Out-Null } catch {}
 }
+# 윈도우의 앱 실행 제한(S 모드, 스마트 앱 컨트롤) 상태. 서명 없는 프로그램(welfare-ai-relay.exe 등)을 막을 수 있음
+function AppControl {
+  $p = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -ErrorAction SilentlyContinue
+  $r = @()
+  if ($p -and $p.SkuPolicyRequired -eq 1) { $r += 'S 모드' }
+  if ($p -and $p.VerifiedAndReputablePolicyState -eq 1) { $r += '스마트 앱 컨트롤(켜짐)' }
+  if ($p -and $p.VerifiedAndReputablePolicyState -eq 2) { $r += '스마트 앱 컨트롤(평가 모드)' }
+  return ($r -join ', ')
+}
+function BlockedMsg($what) {
+  $ac = AppControl
+  $why = if ($ac) { "이 컴퓨터는 '$ac' 상태라서" } else { '윈도우의 앱 실행 제한(스마트 앱 컨트롤 또는 기관 보안 정책) 때문에' }
+  return "$why`n$what 을(를) 실행하지 못했어요. (전자 서명이 없는 프로그램이라 막혀요)`n`n지금은 AI 없이 버튼 안내만으로 키오스크를 열게요.`nAI 사용량 보기도 이 때문에 열리지 않아요.`n`n푸는 법은 설명서(사용설명서.html) '9. 이럴 땐'의`n'애플리케이션 제어 정책에서 이 파일을 차단했습니다' 항목을 봐 주세요."
+}
 # 프록시 영향을 받지 않도록 웹 요청 대신 포트 연결로 확인
 function PortOpen($p) {
   $c = New-Object System.Net.Sockets.TcpClient
@@ -21,6 +35,8 @@ function PortOpen($p) {
 try {
   if ((Test-Path $log) -and ((Get-Item $log).Length -gt 200KB)) { Remove-Item $log }
   L '=== 키오스크 시작 ==='
+  $ac = AppControl
+  if ($ac) { L "윈도우 앱 실행 제한: $ac" }
   $port = 8787
   $line = Get-Content (Join-Path $dir 'settings.ini') -Encoding UTF8 -ErrorAction SilentlyContinue | Where-Object { $_ -match '^\s*port\s*=\s*\d+' } | Select-Object -First 1
   if ($line -match '(\d+)\s*$') { $port = [int]$Matches[1] }
@@ -34,9 +50,16 @@ try {
     Popup "AI 중계 프로그램 파일(welfare-ai-relay.exe)이 없어요.`n백신이 지웠을 수 있어요. 백신의 '검역소/치료 기록'에서 복원하거나 install.bat 을 다시 실행해 주세요.`n`n지금은 AI 없이(버튼 안내만) 키오스크를 열게요."
   } else {
     L '중계 프로그램 켜는 중'
-    Start-Process -FilePath $exe -WorkingDirectory $dir -WindowStyle Hidden
-    for ($i = 0; $i -lt 30 -and -not $relayOk; $i++) { Start-Sleep -Milliseconds 500; $relayOk = PortOpen $port }
-    if ($relayOk) { L '중계 프로그램 켜짐' }
+    $blocked = $false
+    try { Start-Process -FilePath $exe -WorkingDirectory $dir -WindowStyle Hidden }
+    catch {
+      $blocked = $true
+      L ('중계 프로그램 실행 실패: ' + $_.Exception.Message)
+      Popup (BlockedMsg 'AI 중계 프로그램(welfare-ai-relay.exe)')
+    }
+    if (-not $blocked) { for ($i = 0; $i -lt 30 -and -not $relayOk; $i++) { Start-Sleep -Milliseconds 500; $relayOk = PortOpen $port } }
+    if ($blocked) { }
+    elseif ($relayOk) { L '중계 프로그램 켜짐' }
     else {
       $why = ''
       $rl = Join-Path $dir 'relay.log'
@@ -100,5 +123,6 @@ try {
   }
 } catch {
   L ('오류: ' + $_.Exception.Message)
-  Popup ("키오스크를 시작하다 문제가 생겼어요.`n`n" + $_.Exception.Message + "`n`n이 창을 사진 찍어 보내 주세요.")
+  if ($_.Exception.Message -match '차단|block|policy|정책') { Popup (BlockedMsg '키오스크에 필요한 프로그램') }
+  else { Popup ("키오스크를 시작하다 문제가 생겼어요.`n`n" + $_.Exception.Message + "`n`n이 창을 사진 찍어 보내 주세요.") }
 }
