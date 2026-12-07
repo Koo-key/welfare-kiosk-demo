@@ -1044,10 +1044,17 @@ body{margin:0;display:flex;justify-content:center}.rc{-webkit-mask:none;mask:non
 function pinScreen(){
  stopVoice();setStep('pin','직원 설정');
  $('#say').textContent='직원 설정 화면이에요.';
- body.innerHTML=`<h1>직원 설정</h1><p class="lead">비밀번호를 넣어 주세요. 처음 비밀번호는 1234예요.</p>
- <form class="pin" id="pinF"><input id="pinI" type="password" inputmode="numeric" autocomplete="off" aria-label="비밀번호"><div class="row"><button class="big" type="submit">확인</button><button class="ghost" id="quit" type="button">처음으로</button></div></form>`;
+ body.innerHTML=`<h1>직원 설정</h1><p class="lead">비밀번호를 넣어 주세요.</p>
+ <form class="pin" id="pinF"><input id="pinI" type="password" inputmode="numeric" autocomplete="off" aria-label="비밀번호"><div class="row"><button class="big" type="submit">확인</button><button class="ghost" id="quit" type="button">처음으로</button></div></form>
+ <p class="note" style="margin-top:18px">비밀번호를 잊었으면 미니PC 설정 파일(settings.ini)의 비상 비밀번호(admin_pin)로 들어올 수 있어요. 설명서를 봐 주세요.</p>`;
  $('#pinI').focus();$('#quit').onclick=home;
- $('#pinF').onsubmit=e=>{e.preventDefault();if($('#pinI').value===String(CFG.pin))admin(clone(CFG));else{toast('비밀번호가 맞지 않아요.');$('#pinI').value=''}};
+ $('#pinF').onsubmit=async e=>{e.preventDefault();const v=$('#pinI').value;$('#pinI').value='';
+  if(v&&v===String(CFG.pin)){admin(clone(CFG));return}
+  /* 미니PC 중계 프로그램에서 열었으면 settings.ini 의 비상 비밀번호(admin_pin)로도 확인 (번호 자체는 받아 오지 않음) */
+  if(v&&onRelay()){try{const r=await fetch('/pin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:v})}),j=await r.json().catch(()=>({}));
+   if(j&&j.ok){admin(clone(CFG),'<p class="err">미니PC 설정 파일의 비상 비밀번호로 들어왔어요. 아래 \'비밀번호 바꾸기\'에서 새 비밀번호를 정한 뒤, settings.ini 의 admin_pin 은 다시 비워 주세요.</p>');return}
+   if(r.status===429){toast('여러 번 틀려서 1분 뒤에 다시 해 주세요.');return}}catch(err){}}
+  toast('비밀번호가 맞지 않아요.')};
 }
 let svOpen=new Set();
 function svEdit(s,i){
@@ -1072,6 +1079,11 @@ function admin(D,msg='',keep=false){
  body.innerHTML=`<div class="adm"><h1>직원 설정</h1>
  <p class="lead">인사이동으로 창구나 담당이 바뀌거나 복지 서비스가 새로 생기면 여기서 고치고 저장을 눌러 주세요. 이 기기에 저장돼요.</p>
  <div class="row" style="margin:0 0 24px"><button class="big" id="toStats" type="button">이용 통계 보기</button></div>${msg}
+ ${String(CFG.pin)==='1234'?'<p class="err">처음 비밀번호(1234)를 그대로 쓰고 있어요. 누구나 들어올 수 있으니 아래 \'비밀번호 바꾸기\'에서 꼭 바꿔 주세요.</p>':''}
+ <section><h2>비밀번호 바꾸기</h2><p class="note">직원 설정에 들어올 때 쓰는 비밀번호예요. 4~12자리로 정해 주세요. 바꾸기를 누르면 바로 저장돼요. 설정 파일로 저장·불러오기를 해도 비밀번호는 옮겨지지 않아요.</p>
+ <label class="lab">새 비밀번호 <input id="pwA" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12"></label>
+ <label class="lab">한 번 더 <input id="pwB" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12"></label>
+ <div class="row"><button class="ghost" id="pwGo" type="button">비밀번호 바꾸기</button></div><p class="note" id="pwMsg"></p></section>
  <section><h2>복지 창구</h2><div class="scroll"><table><thead><tr><th>번호</th><th>창구 이름</th><th>하는 일</th><th></th></tr></thead><tbody>
  ${D.wins.map((w,i)=>`<tr><td>${inp('wins',i,'n',w.n,'n')}</td><td>${inp('wins',i,'name',w.name)}</td><td>${inp('wins',i,'job',w.job)}</td><td><button class="del" type="button" data-del="wins" data-i="${i}">삭제</button></td></tr>`).join('')}
  </tbody></table></div><button class="ghost" type="button" data-add="wins">창구 추가</button></section>
@@ -1112,12 +1124,17 @@ function admin(D,msg='',keep=false){
  <section><h2>기본 정보</h2>
  <label class="lab">센터 이름 ${inp('top',0,'org',D.org)}</label>
  <label class="lab">문의 전화 ${inp('top',0,'phone',D.phone)}</label>
- <label class="lab">새 비밀번호 ${inp('top',0,'pin',D.pin)}</label>
  <label class="lab">AI 연결 주소 ${inp('top',0,'aiUrl',D.aiUrl)}</label>
  <p class="note">AI 연결 주소는 비워 두면 기본 AI를 써요. 미니PC 중계 프로그램에서 열었다면(주소가 http://localhost:8787) 비워 두어도 자동으로 연결돼요. 다른 AI 플랫폼으로 바꿀 때 개발 담당자가 넣어요.</p></section>
  <div class="row"><button class="big" id="save" type="button">저장</button><button class="ghost" id="exp" type="button">설정 파일 저장</button><label class="ghost" style="display:inline-flex;align-items:center;cursor:pointer">설정 파일 불러오기<input id="imp" type="file" accept=".json,application/json" hidden></label><button class="ghost" id="reset" type="button">처음 값으로</button><button class="ghost" id="quit" type="button">닫기</button></div></div>`;
  if(keep)body.scrollTop=top;
  mapEd(D);bindOrgEd(D);bindCivEd(D);voiceEd(D);
+ $('#pwGo').onclick=()=>{const a=$('#pwA').value.trim(),b=$('#pwB').value.trim(),m=$('#pwMsg');
+  const bad=a.length<4||a.length>12?'4~12자리로 정해 주세요.':a!==b?'두 번 넣은 비밀번호가 달라요.':a==='1234'||/^(\d)\1+$/.test(a)||'0123456789'.includes(a)?'1234, 1111처럼 쉬운 번호는 쓸 수 없어요.':'';
+  if(bad){m.className='err';m.textContent=bad;return}
+  try{const c=JSON.parse(localStorage.getItem('wk-cfg')||'null')||clone(CFG);c.pin=a;localStorage.setItem('wk-cfg',JSON.stringify(c))}catch(e){m.className='err';m.textContent='저장하지 못했어요.';return}
+  CFG.pin=a;D.pin=a;$('#pwA').value=$('#pwB').value='';
+  admin(D,'<p class="note"><b>비밀번호를 바꿨어요.</b> 다음부터 새 비밀번호로 들어와요. 잊지 않게 따로 적어 두세요.</p>',true)};
  applyTheme(D.color);applyChar(D.char||null);
  body.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{D.color=b.dataset.th;admin(D,'',true)});
  $('#thPick').onchange=e=>{D.color=e.target.value;admin(D,'',true)};$('#chSrc').textContent=CH_SRC==='기본'?'기본 그림':CH_SRC==='직원 설정'?'여기에 올린 그림':'캐릭터 폴더의 그림';

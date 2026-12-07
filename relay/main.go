@@ -14,6 +14,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"crypto/subtle"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -52,6 +53,7 @@ type Settings struct {
 	APIURL          string
 	Port            int
 	AllowedOrigins  []string
+	AdminPin        string // 직원 설정 비밀번호를 잊었을 때 쓰는 비상 비밀번호 (비우면 안 씀)
 	// 이 컴퓨터 안 음성 인식 (stt.go)
 	STTEngine   string // browser | local | off
 	STTOn       bool
@@ -128,6 +130,8 @@ func parseSettings(b []byte) Settings {
 			default: // browser, chrome, google ...
 				s.STTEngine, s.STTOn = "browser", false
 			}
+		case "admin_pin":
+			s.AdminPin = v
 		case "stt_model":
 			if v != "" {
 				s.STTModel = v
@@ -516,6 +520,58 @@ func handleAI(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"index": idx})
 }
 
+// 직원 설정 비상 비밀번호 확인: POST /pin {"pin":"..."} → {"ok":true|false}
+// 비밀번호 자체는 돌려주지 않음. 틀리면 1초 쉬고, 1분에 5번 넘게 틀리면 잠시 막음.
+var pinMu sync.Mutex
+var pinFails []time.Time
+
+func handlePin(w http.ResponseWriter, r *http.Request) {
+	s := getSettings()
+	if !cors(w, r, s) {
+		writeJSON(w, 403, map[string]any{"ok": false})
+		return
+	}
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(204)
+		return
+	}
+	if r.Method != http.MethodPost {
+		writeJSON(w, 405, map[string]any{"ok": false})
+		return
+	}
+	var in struct {
+		Pin string `json:"pin"`
+	}
+	_ = json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&in)
+	pinMu.Lock()
+	now := time.Now()
+	keep := pinFails[:0]
+	for _, t := range pinFails {
+		if now.Sub(t) < time.Minute {
+			keep = append(keep, t)
+		}
+	}
+	pinFails = keep
+	locked := len(pinFails) >= 5
+	pinMu.Unlock()
+	if locked {
+		writeJSON(w, 429, map[string]any{"ok": false, "error": "여러 번 틀려서 1분 뒤에 다시 해 주세요"})
+		return
+	}
+	want := strings.TrimSpace(s.AdminPin)
+	got := strings.TrimSpace(in.Pin)
+	if want == "" || got == "" || subtle.ConstantTimeCompare([]byte(want), []byte(got)) != 1 {
+		pinMu.Lock()
+		pinFails = append(pinFails, now)
+		pinMu.Unlock()
+		time.Sleep(time.Second)
+		writeJSON(w, 200, map[string]any{"ok": false})
+		return
+	}
+	log.Printf("직원 설정: settings.ini 의 비상 비밀번호로 들어옴")
+	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
 func handleStatus(w http.ResponseWriter, r *http.Request) {
 	s := getSettings()
 	day, n := use.snapshot()
@@ -586,6 +642,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ai", handleAI)
 	mux.HandleFunc("/status", handleStatus)
+	mux.HandleFunc("/pin", handlePin)
 	mux.HandleFunc("/stt", handleSTT)
 	// 캐릭터 그림: C:\welfare-kiosk\캐릭터 폴더의 PNG 를 /캐릭터/... 로 (앱이 상대 주소로 불러 봄)
 	chars := http.StripPrefix("/캐릭터/", http.FileServer(http.Dir(filepath.Join(baseDir, "캐릭터"))))
