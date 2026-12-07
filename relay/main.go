@@ -74,7 +74,7 @@ func settingsPath() string { return filepath.Join(baseDir, "settings.ini") }
 func parseSettings(b []byte) Settings {
 	s := Settings{Provider: "gemini", Model: "gemini-3.1-flash-lite", DailyLimit: 300, PerMinuteLimit: 20,
 		Timeout: 10 * time.Second, Port: 8787, ReasoningEffort: "",
-		STTEngine: "local", STTOn: true, STTModel: "ggml-small-q8_0.bin", STTThreads: 4, STTTimeout: 20, STTPort: 8788}
+		STTEngine: "browser", STTOn: false, STTModel: "ggml-small-q8_0.bin", STTThreads: 4, STTTimeout: 20, STTPort: 8788}
 	b = bytes.TrimPrefix(b, []byte{0xEF, 0xBB, 0xBF}) // 메모장 BOM
 	sc := bufio.NewScanner(bytes.NewReader(b))
 	for sc.Scan() {
@@ -125,7 +125,7 @@ func parseSettings(b []byte) Settings {
 				s.STTEngine, s.STTOn = "local", true
 			case "off", "no", "끔":
 				s.STTEngine, s.STTOn = "off", false
-			case "browser", "chrome", "google", "구글", "크롬":
+			default: // browser, chrome, google ...
 				s.STTEngine, s.STTOn = "browser", false
 			}
 		case "stt_model":
