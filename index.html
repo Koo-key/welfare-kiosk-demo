@@ -70,9 +70,34 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:4px solid
 .svc b{font-size:22px}
 .badge{display:inline-grid;place-items:center;min-width:40px;height:40px;border-radius:50%;background:var(--sun);color:var(--sunInk);font-family:"Do Hyeon";font-size:24px;margin-right:8px;vertical-align:middle}
 .paper{filter:drop-shadow(0 6px 14px #0003)}
-.stats .bar{height:14px;background:var(--blueInk);border-radius:7px}
-.stats .r{display:grid;grid-template-columns:minmax(0,1fr) 3em;gap:8px;align-items:center;font-size:16px;margin:6px 0}
+.stats .bar{height:14px;background:var(--blueInk);border-radius:0 4px 4px 0;min-width:2px}
+.stats .r{display:grid;grid-template-columns:minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:16px;margin:8px 0}
 .stats .r span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.stats .r .lb{display:block;margin-bottom:2px}
+.stats .r.zero .bar{background:var(--line)}
+.stats section{margin:0 0 30px}
+.stats .per{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.stats .per button{min-height:48px;padding:0 16px;border-radius:999px;border:2px solid var(--line);background:none;cursor:pointer;font-size:17px}
+.stats .per button[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:var(--sunInk);font-weight:700}
+.stats .rng{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 18px;font-size:17px}
+.stats .rng input{width:auto;min-height:48px;font-size:17px;padding:0 10px;border:2px solid var(--line);border-radius:10px;background:var(--bg)}
+.stats .kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 28px}
+.stats .kpi div{background:var(--soft);border-radius:16px;padding:14px 16px}
+.stats .kpi span{display:block;font-size:16px;color:var(--mute)}
+.stats .kpi b{display:block;font-family:"Do Hyeon",sans-serif;font-weight:400;font-size:40px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stats .kpi small{font-size:15px;color:var(--mute)}
+.stats .cols{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;align-items:end;height:150px;border-bottom:1px solid var(--line)}
+.stats .cols i{display:block;background:var(--blueInk);border-radius:4px 4px 0 0;min-height:0}
+.stats .cols div{height:100%;display:flex;flex-direction:column;justify-content:flex-end}
+.stats .cols div:hover i{opacity:.75}
+.stats .hx{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;font-size:13px;color:var(--mute);text-align:center;font-variant-numeric:tabular-nums}
+.stats .tbl{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.stats table{width:100%;border-collapse:collapse;font-size:17px}
+.adm.stats th,.adm.stats td{padding:8px 12px;border-top:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+.adm.stats th:first-child,.adm.stats td:first-child{text-align:left}
+.adm.stats thead th{position:sticky;top:0;background:var(--bg);border-top:0;color:var(--mute);font-weight:400;font-size:16px}
+.adm.stats tbody th{font-weight:700;color:var(--ink);font-size:17px}
+@media(max-width:700px){.stats .kpi{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .adm section{margin:0 0 30px}
 .adm h2{margin-top:6px}
 .adm table{width:100%;border-collapse:collapse}
@@ -287,6 +312,9 @@ function scrub(t){
    입력: 프롬프트 글. 출력: {"index":[번호...]} 형태의 객체, 실패하면 null.
    직원 설정의 "AI 연결 주소"를 넣으면 그 주소로 {prompt}를 POST 하고 같은 형태의 JSON을 받습니다. */
 async function askAI(prompt){
+ track('ai');const r=await askAI0(prompt);if(!r)track('aiFail');return r;
+}
+async function askAI0(prompt){
  if(CFG.aiUrl){try{const r=await fetch(CFG.aiUrl,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt})});return await r.json()}catch(e){return null}}
  if(sample){try{return await sample.json(prompt,{modelTier:'quick'})}catch(e){return null}}
  return null;
@@ -360,22 +388,17 @@ function dots(n){$('#dots').innerHTML=Q.map((_,i)=>`<i class="${i<n?'on':''}"></
 function setStep(step,crumb){S.step=step;$('#crumb').textContent=crumb;$('#talk').hidden=step!=='q';body.scrollTop=0;idle()}
 
 function home(){
- stopVoice();S.qi=0;S.ans={};S.x=new Set();S.services=[];S.said='';
+ stopVoice();S.qi=0;S.ans={};S.x=new Set();S.services=[];S.said='';S.sess=null;
  setStep('home','처음 화면');dots(0);
  $('.org span').textContent=CFG.org;$('#say').textContent='안녕하세요! 받을 수 있는 복지 서비스를 쉽게 찾아 드릴게요.';S.lastSay=$('#say').textContent;
- const st=stats(),rows=[...SV.map(s=>[s.n,st[s.id]||0]),['담당 복지플래너 안내',st.planner||0]].sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...rows.map(r=>r[1]));
  body.innerHTML=`<h1>받을 수 있는 복지 서비스, 말로 물어보세요</h1>
  <p class="lead">질문 다섯 개에 답하시면 맞는 서비스를 찾아서, 가실 창구를 그림으로 뽑아 드려요.</p>
  <ol class="steps"><li><span class="num">1</span>개인정보 이용에 동의해요</li><li><span class="num">2</span>도우미의 질문에 말이나 버튼으로 답해요</li><li><span class="num">3</span>창구 번호와 약도가 담긴 안내지를 받아요</li></ol>
  <button class="big" id="go" type="button">시작하기</button>
  <p class="note" style="margin-top:22px">센터 이름, 창구 배치, 단지 이름, 서비스 조건은 데모용 예시입니다. 대화 내용은 저장하지 않습니다.</p>
- <details class="stats"><summary>관리자용 익명 통계 (이 기기에서 안내한 횟수)</summary>
- ${rows.map(r=>`<div class="r"><span>${esc(r[0])}<div class="bar" style="width:${r[1]/mx*100}%"></div></span><span>${r[1]}회</span></div>`).join('')}
- <button class="ghost" id="clr" type="button">통계 지우기</button></details>
  <button class="ghost" id="adm" type="button" style="margin-top:8px">직원 설정</button>`;
  $('#adm').onclick=pinScreen;
- $('#go').onclick=consent;
- $('#clr').onclick=()=>{try{localStorage.removeItem('wk-stats')}catch(e){}home()};
+ $('#go').onclick=()=>{S.sess={done:0,print:0,mode:{}};track('start');track('h',new Date().getHours());consent()};
 }
 
 function consent(){
@@ -407,8 +430,9 @@ function ask(i,pre=''){
  say((pre?pre+' ':'')+q.s);
 }
 
+function useMode(m){if(S.sess&&!S.sess.mode[m]){S.sess.mode[m]=1;track('mode',m)}}
 function pick(ks,fromTap){
- const q=Q[S.qi];
+ const q=Q[S.qi];if(fromTap)useMode('touch');
  if(q.multi){
   for(const k of ks){const v=q.o[k].v;
    if(v==='none'){S.x.clear();if(!fromTap||true){finish();return}}
@@ -423,9 +447,9 @@ function pick(ks,fromTap){
 }
 
 /* 말·글 답변 해석: 핵심어 → 숫자(나이) → AI */
-async function understand(text){
+async function understand(text,src){
  if(busy||S.step!=='q')return;
- text=text.trim();if(!text)return;
+ text=text.trim();if(!text)return;useMode(src||'text');
  const sc=scrub(text);text=sc.text;S.said+=' '+text;
  const q=Q[S.qi];$('#heard').textContent='들은 말: '+text+(sc.hit?'  · 개인 정보로 보이는 부분은 지웠어요.':'');
  let ks=[];
@@ -450,7 +474,7 @@ JSON으로만 답하세요: {"index":[번호...]}`);
  if(ks.length)pick(ks,false);
  else say('죄송해요, 잘 못 알아들었어요. 아래 버튼에서 골라 주시겠어요?');
 }
-$('#typeForm').onsubmit=e=>{e.preventDefault();const v=$('#typed').value;$('#typed').value='';understand(v)};
+$('#typeForm').onsubmit=e=>{e.preventDefault();const v=$('#typed').value;$('#typed').value='';understand(v,'text')};
 
 /* 음성 입력 */
 const mic=$('#mic');let heardBuf='',finT=null;
@@ -467,7 +491,6 @@ function finish(){
  S.ans={};S.x=new Set();
  if(!list.length){aptStep(true);return}
  S.services=list;
- const st=stats();list.forEach(s=>st[s.id]=(st[s.id]||0)+1);try{localStorage.setItem('wk-stats',JSON.stringify(st))}catch(e){}
  const wins=[...new Set(list.map(s=>s.w))];
  S.ans={};S.x=new Set();
  result(list,wins,`안내지를 준비했어요. ${wins[0]}번 창구로 가세요.${wins.length>1?' 다른 창구도 안내지에 적어 두었어요.':''} 아래 버튼을 눌러 안내지를 받아 가세요.`,'안내 결과');
@@ -501,7 +524,6 @@ function dongStep(apt){
  say('몇 동에 사세요? 호수는 말씀하지 않으셔도 돼요.');
 }
 function plannerResult(o){
- const st=stats();st.planner=(st.planner||0)+1;try{localStorage.setItem('wk-stats',JSON.stringify(st))}catch(e){}
  if(!o){const f=[...CFG.wins].sort((a,b)=>a.n-b.n)[0]||{n:1};result([{id:'consult',w:+f.n,n:'복지 상담',d:'어디에 해당하는지 함께 살펴 드려요.',b:'신분증'}],[+f.n],`안내지를 준비했어요. ${f.n}번 창구로 가세요. 그곳에서 어떤 도움이 맞는지 함께 살펴 드려요. 아래 버튼을 눌러 안내지를 받아 가세요.`,'상담 안내');return}
  const short=o.apt.startsWith('아파트가 아니')?o.d:`${o.apt} ${o.d}`;
  result([{id:'planner',w:o.w,n:`${short} 담당 복지플래너`,d:'우리 동네를 맡은 사회복지 공무원이에요. 지금 받을 수 있는 제도가 없어도 형편을 듣고 도울 방법을 함께 찾아 드려요.',b:'신분증'}],[o.w],`안내지를 준비했어요. ${o.w}번 창구로 가세요. 그곳에 우리 동네 담당 복지플래너가 있어요. 아래 버튼을 눌러 안내지를 받아 가세요.`,'담당 복지플래너');
@@ -509,6 +531,9 @@ function plannerResult(o){
 
 function result(list,wins,speech,crumb,isGen){
  setStep('result',crumb);dots(Q.length);
+ if(S.sess){if(!S.sess.done){S.sess.done=1;track('done')}
+  track('route',crumb);
+  if(!isGen){list.forEach(s=>track('svc',s.id==='planner'?'담당 복지플래너 안내':s.id==='consult'?'복지 상담 (잘 모르겠어요)':s.n));wins.forEach(w=>track('win',w))}}
  S.slip=slip(list,wins,isGen);
  body.innerHTML=`<div class="result"><div>
  <h1>${wins[0]}번 창구로 가세요</h1><p class="lead">${esc(winName(wins[0]))} 창구${wins.length>1?`, 그다음 ${wins.slice(1).map(w=>w+'번').join(', ')} 창구`:''}입니다.</p>
@@ -570,6 +595,7 @@ function slip(list,wins,isGen){
  <div class="f">개인정보는 저장하지 않았습니다.<br>받을 수 있는지는 담당자가 확인합니다.<br>${esc(CFG.phone)} · 복지로 bokjiro.go.kr</div></div>`;
 }
 async function printSlip(){
+ if(S.sess&&!S.sess.print){S.sess.print=1;track('print')}
  const html=`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>복지 안내지</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;700&display=swap"><style>${RCSS}
 body{margin:0;display:flex;justify-content:center}.rc{-webkit-mask:none;mask:none}@page{size:80mm auto;margin:3mm}</style></head><body>${S.slip}<script>addEventListener('load',()=>setTimeout(()=>print(),400))<\/script></body></html>`;
  if(!dl&&!inClaude){window.print();return}
@@ -608,7 +634,8 @@ function admin(D,msg='',keep=false){
  setStep('admin','직원 설정');
  const inp=(sec,i,f,v,cls='')=>`<input class="${cls}" data-s="${sec}" data-i="${i}" data-f="${f}" value="${esc(v??'')}"${cls==='n'?' inputmode="numeric"':''}>`;
  body.innerHTML=`<div class="adm"><h1>직원 설정</h1>
- <p class="lead">인사이동으로 창구나 담당이 바뀌거나 복지 서비스가 새로 생기면 여기서 고치고 저장을 눌러 주세요. 이 기기에 저장돼요.</p>${msg}
+ <p class="lead">인사이동으로 창구나 담당이 바뀌거나 복지 서비스가 새로 생기면 여기서 고치고 저장을 눌러 주세요. 이 기기에 저장돼요.</p>
+ <div class="row" style="margin:0 0 24px"><button class="big" id="toStats" type="button">이용 통계 보기</button></div>${msg}
  <section><h2>창구</h2><div class="scroll"><table><thead><tr><th>번호</th><th>창구 이름</th><th>하는 일</th><th></th></tr></thead><tbody>
  ${D.wins.map((w,i)=>`<tr><td>${inp('wins',i,'n',w.n,'n')}</td><td>${inp('wins',i,'name',w.name)}</td><td>${inp('wins',i,'job',w.job)}</td><td><button class="del" type="button" data-del="wins" data-i="${i}">삭제</button></td></tr>`).join('')}
  </tbody></table></div><button class="ghost" type="button" data-add="wins">창구 추가</button></section>
@@ -639,7 +666,7 @@ function admin(D,msg='',keep=false){
   const el=body.querySelector(`details[data-id="${id}"] input`);if(el){el.scrollIntoView({block:'center'});el.focus()}};
  body.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{D[b.dataset.del].splice(+b.dataset.i,1);admin(D,'',true)});
  body.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{b.dataset.add==='wins'?D.wins.push({n:(Math.max(0,...D.wins.map(w=>+w.n||0))+1),name:'',job:''}):D.apts.push({apt:'',dongs:'',w:''});admin(D,'',true)});
- $('#quit').onclick=home;
+ $('#quit').onclick=home;$('#toStats').onclick=()=>statsView();
  $('#reset').onclick=()=>admin(Object.assign(clone(DEF),{pin:D.pin}),'<p class="note">처음 값을 불러왔어요. 저장을 눌러야 적용돼요.</p>');
  $('#save').onclick=()=>{
   const nums=D.wins.map(w=>+w.n),err=[];
@@ -666,7 +693,92 @@ function admin(D,msg='',keep=false){
   catch(err){toast('설정 파일을 읽지 못했어요.')}};
 }
 
-function stats(){try{return JSON.parse(localStorage.getItem('wk-stats')||'{}')||{}}catch(e){return{}}}
+/* ---------- 익명 이용 통계 ----------
+   날짜별로 숫자만 셉니다. 말씀하신 내용, 답변, 이름·번호, 단지·동은 저장하지 않습니다.
+   저장 위치: 이 기기 localStorage(wk-stats2) = {v:2,days:{"2026-12-07":{start,done,print,ai,aiFail,h:{시:n},svc:{서비스:n},win:{창구:n},route:{결과종류:n},mode:{touch|voice|text:n}}}} */
+const SK='wk-stats2';
+function stLoad(){let d=null;try{d=JSON.parse(localStorage.getItem(SK)||'null')}catch(e){}return d&&d.days?d:{v:2,days:{}}}
+const pad2=n=>String(n).padStart(2,'0');
+const dkey=(t=new Date())=>`${t.getFullYear()}-${pad2(t.getMonth()+1)}-${pad2(t.getDate())}`;
+function track(k,sub){try{const d=stLoad(),day=d.days[dkey()]||(d.days[dkey()]={});
+ if(sub!==undefined){const m=day[k]||(day[k]={});m[sub]=(m[sub]||0)+1}else day[k]=(day[k]||0)+1;
+ localStorage.setItem(SK,JSON.stringify(d))}catch(e){}}
+function stAgg(from,to){
+ const d=stLoad(),A={start:0,done:0,print:0,ai:0,aiFail:0,h:{},svc:{},win:{},route:{},mode:{},days:[]};
+ Object.keys(d.days).sort().forEach(k=>{if(k<from||k>to)return;const x=d.days[k];
+  ['start','done','print','ai','aiFail'].forEach(f=>A[f]+=x[f]||0);
+  ['h','svc','win','route','mode'].forEach(f=>{for(const[a,b]of Object.entries(x[f]||{}))A[f][a]=(A[f][a]||0)+b});
+  A.days.push([k,x.start||0,x.done||0,x.print||0])});
+ return A;
+}
+const MODE={touch:'버튼을 눌러 답함',voice:'말(음성)로 답함',text:'글자로 써서 답함'};
+const ROUTE_NOTE={'안내 결과':'맞춤 서비스 안내','담당 복지플래너':'담당 복지플래너 안내 (맞는 제도 없음 또는 직접 찾기)','상담 안내':'복지 상담 창구 안내 (단지를 모름)','창구 전체 안내':'창구 전체 안내 (질문 없이)'};
+const pct=(a,b)=>b?Math.round(a/b*100)+'%':'-';
+function stPeriods(){
+ const t=new Date(),y=t.getFullYear(),m=t.getMonth(),D=(yy,mm,dd)=>dkey(new Date(yy,mm,dd)),today=dkey(t);
+ return[['오늘',today,today],['최근 7일',D(y,m,t.getDate()-6),today],['이번 달',D(y,m,1),today],['지난 달',D(y,m-1,1),D(y,m,0)],['올해',D(y,0,1),today],['전체','0000-01-01','9999-12-31']];
+}
+let ST=null;
+function statsView(from,to,label){
+ const P=stPeriods();
+ if(!from){const p=ST||P[2];[label,from,to]=p}
+ ST=[label,from,to];
+ setStep('admin','이용 통계');
+ const A=stAgg(from,to),all=from==='0000-01-01';
+ const span=all?(A.days.length?`${A.days[0][0]} ~ ${A.days[A.days.length-1][0]}`:'기록 없음'):(from===to?from:`${from} ~ ${to}`);
+ const rank=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]||String(a[0]).localeCompare(String(b[0]),'ko',{numeric:true}));
+ const bars=(rows,unit='회')=>{if(!rows.length)return'<p class="note">이 기간에는 기록이 없어요.</p>';const mx=Math.max(1,...rows.map(r=>r[1]));
+  return rows.map(r=>`<div class="r${r[1]?'':' zero'}" title="${esc(r[0])}: ${r[1]}${unit}"><span><span class="lb">${esc(r[0])}</span><div class="bar" style="width:${r[1]/mx*100}%"></div></span><span>${r[1]}${unit}</span></div>`).join('')};
+ const hs=Object.keys(A.h).map(Number),h0=Math.min(9,...hs),h1=Math.max(18,...hs),hours=[];for(let h=h0;h<=h1;h++)hours.push([h,A.h[h]||0]);
+ const hmx=Math.max(1,...hours.map(x=>x[1]));
+ const winRows=rank(A.win).map(([w,n])=>[`${w}번 ${winName(+w)||''}`.trim(),n]);
+ body.innerHTML=`<div class="adm stats"><h1>이용 통계</h1>
+ <p class="lead">이 기기에서 몇 번 쓰였는지 숫자만 세요. 이름·번호, 말씀하신 내용, 고른 답은 저장하지 않아요.</p>
+ <div class="per" role="group" aria-label="기간">${P.map((p,i)=>`<button type="button" data-p="${i}" aria-pressed="${p[0]===label}">${p[0]}</button>`).join('')}</div>
+ <div class="rng"><label>시작일 <input type="date" id="stF" value="${all?'':from}"></label><label>종료일 <input type="date" id="stT" value="${all?'':to}"></label><button class="ghost" id="stGo" type="button">이 기간 보기</button></div>
+ <h2>${esc(label)} <small class="note">${esc(span)}</small></h2>
+ <div class="kpi">
+  <div><span>이용 시작</span><b>${A.start}</b><small>시작하기를 누른 수</small></div>
+  <div><span>끝까지 안내받음</span><b>${A.done}</b><small>시작의 ${pct(A.done,A.start)}</small></div>
+  <div><span>안내지 인쇄</span><b>${A.print}</b><small>안내받은 분의 ${pct(A.print,A.done)}</small></div>
+  <div><span>중간에 그만둠</span><b>${Math.max(0,A.start-A.done)}</b><small>시작의 ${pct(Math.max(0,A.start-A.done),A.start)}</small></div>
+ </div>
+ <section><h2>많이 안내된 서비스</h2>${bars(rank(A.svc).slice(0,15))}</section>
+ <section><h2>창구별 안내</h2>${bars(winRows)}</section>
+ <section><h2>안내 결과 종류</h2>${bars(rank(A.route).map(([k,n])=>[ROUTE_NOTE[k]||k,n]))}</section>
+ <section><h2>시간대별 이용</h2><p class="note">시작하기를 누른 시각 기준이에요.</p>
+  <div class="cols">${hours.map(([h,n])=>`<div title="${h}시: ${n}회"><i style="height:${n/hmx*100}%"></i></div>`).join('')}</div>
+  <div class="hx">${hours.map(([h])=>`<span>${h}</span>`).join('')}</div></section>
+ <section><h2>답한 방법</h2><p class="note">한 번 이용하면서 여러 방법을 쓰면 각각 세요.</p>${bars(['touch','voice','text'].map(m=>[MODE[m],A.mode[m]||0]))}</section>
+ <section><h2>AI 호출</h2><p>${A.ai}회${A.aiFail?` <span class="note">(그중 응답 실패 ${A.aiFail}회)</span>`:''}</p><p class="note">말로 답했는데 핵심어로 알아듣지 못했을 때만 AI를 불러요. AI 요금 확인용이에요.</p></section>
+ <section><h2>날짜별</h2>${A.days.length?`<div class="tbl"><table><thead><tr><th>날짜</th><th>이용 시작</th><th>끝까지 안내</th><th>안내지 인쇄</th></tr></thead><tbody>
+  ${[...A.days].reverse().map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')}
+  <tr><th>합계</th><th>${A.start}</th><th>${A.done}</th><th>${A.print}</th></tr></tbody></table></div>`:'<p class="note">이 기간에는 기록이 없어요.</p>'}</section>
+ <div class="row"><button class="big" id="stCsv" type="button">엑셀 파일로 내려받기</button><button class="ghost" id="stBack" type="button">직원 설정으로</button><button class="ghost" id="quit" type="button">처음으로</button><button class="del" id="stClr" type="button">통계 모두 지우기</button></div>
+ <p class="note">엑셀 파일(CSV)은 보고서 표에 그대로 붙여 넣을 수 있어요. 통계는 이 기기에만 있어요. 기기를 바꾸거나 브라우저 기록을 지우기 전에 내려받아 두세요.</p></div>`;
+ body.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const p=P[+b.dataset.p];statsView(p[1],p[2],p[0])});
+ $('#stGo').onclick=()=>{let f=$('#stF').value,t=$('#stT').value;if(!f&&!t){toast('날짜를 골라 주세요.');return}f=f||t;t=t||f;if(f>t)[f,t]=[t,f];statsView(f,t,'직접 고른 기간')};
+ $('#stBack').onclick=()=>admin(clone(CFG));$('#quit').onclick=home;
+ $('#stClr').onclick=e=>{const b=e.currentTarget;if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='한 번 더 누르면 모두 지워요';return}
+  try{localStorage.removeItem(SK);localStorage.removeItem('wk-stats')}catch(err){}statsView();toast('통계를 지웠어요.')};
+ $('#stCsv').onclick=()=>stCsv(A,label,span);
+}
+async function stCsv(A,label,span){
+ const q=v=>{v=String(v);return/[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v},L=[],row=(...c)=>L.push(c.map(q).join(','));
+ const rank=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]);
+ const t=new Date(),made=`${dkey(t)} ${pad2(t.getHours())}:${pad2(t.getMinutes())}`;
+ row('복지 안내 키오스크 이용 통계');row('기관',CFG.org);row('기간',`${label} (${span})`);row('만든 때',made);row('비고','개인정보와 대화 내용은 저장하지 않고 횟수만 집계');row();
+ row('[요약]');row('항목','값');row('이용 시작',A.start);row('끝까지 안내받음',A.done);row('끝까지 안내 비율',pct(A.done,A.start));row('안내지 인쇄',A.print);row('인쇄 비율(안내받은 분 중)',pct(A.print,A.done));row('중간에 그만둠',Math.max(0,A.start-A.done));row('AI 호출',A.ai);row('AI 응답 실패',A.aiFail);row();
+ row('[날짜별]');row('날짜','이용 시작','끝까지 안내','안내지 인쇄');A.days.forEach(r=>row(...r));row('합계',A.start,A.done,A.print);row();
+ row('[시간대별 (시작 시각 기준)]');row('시간대','이용 시작');for(let h=0;h<24;h++)if(A.h[h])row(`${pad2(h)}시~${pad2(h+1)}시`,A.h[h]);row();
+ row('[많이 안내된 서비스]');row('순위','서비스','안내 횟수');rank(A.svc).forEach(([k,n],i)=>row(i+1,k,n));row();
+ row('[창구별 안내]');row('순위','창구 번호','창구 이름','안내 횟수');rank(A.win).forEach(([w,n],i)=>row(i+1,w,winName(+w)||'',n));row();
+ row('[안내 결과 종류]');row('종류','횟수');rank(A.route).forEach(([k,n])=>row(ROUTE_NOTE[k]||k,n));row();
+ row('[답한 방법 (한 이용에서 여러 방법이면 각각)]');row('방법','이용 수');['touch','voice','text'].forEach(m=>row(MODE[m],A.mode[m]||0));
+ const data='﻿'+L.join('\r\n'),filename=`kiosk-stats_${dkey(t)}.csv`;
+ if(dl){try{await dl.save({filename,data})}catch(e){}return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));a.download=filename;document.body.appendChild(a);a.click();a.remove();
+}
 
 /* 2분 동안 쓰지 않으면 처음으로 (입력 정보 삭제) */
 let idleT=null;
@@ -696,7 +808,7 @@ use('dictation').then(d=>{
  dict=d||(inClaude?null:webDict());d=dict;if(!d)return;mic.hidden=false;
  d.onPartial(({text})=>{$('#heard').textContent='듣는 중: '+scrub(heardBuf+' '+text).text});
  d.onFinal(({text})=>{heardBuf=(heardBuf+' '+text).trim();$('#heard').textContent='들은 말: '+scrub(heardBuf).text;clearTimeout(finT);finT=setTimeout(()=>d.stop().catch(()=>{}),1300)});
- d.onState(({state})=>{mic.classList.toggle('on',state==='listening');if(state==='idle'&&heardBuf){const t=heardBuf;heardBuf='';understand(t)}});
+ d.onState(({state})=>{mic.classList.toggle('on',state==='listening');if(state==='idle'&&heardBuf){const t=heardBuf;heardBuf='';understand(t,'voice')}});
 });
 home();
 }
