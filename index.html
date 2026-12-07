@@ -57,6 +57,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:4px solid
 .mic{width:76px;height:76px;border-radius:50%;border:0;background:var(--blue);color:#fff;cursor:pointer;display:grid;place-items:center;flex:none}
 .mic.on{background:#e11d48;animation:pulse 1.2s infinite}
 .mic.wait{background:#64748b;cursor:progress}
+.privacy{flex-basis:100%;margin:0;font-size:16px;font-weight:700;color:light-dark(#9a3412,#fdba74)}
 @keyframes pulse{50%{box-shadow:0 0 0 12px #e11d4833}}
 .talk form{flex:1;display:flex;gap:8px;min-width:240px}
 .talk input{flex:1;min-height:56px;font-size:19px;padding:0 16px;border-radius:14px;border:2px solid var(--line);background:var(--bg)}
@@ -210,6 +211,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
    <button class="mic" id="mic" type="button" aria-label="말로 대답하기"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
    <form id="typeForm"><input id="typed" autocomplete="off" placeholder="말 대신 글로 적어도 돼요"><button class="ghost" type="submit">보내기</button></form>
    <div class="heard" id="heard"></div>
+   <p class="privacy" id="privacy" hidden>이름·주민등록번호·전화번호는 말하지 마세요.</p>
   </div>
  </main>
 </div>
@@ -1083,7 +1085,7 @@ function localDict(){
   stop(){return end(true)}};
 }
 function wireDict(d){
- dict=d;if(!d){mic.hidden=true;return}mic.hidden=false;
+ dict=d;$('#privacy').hidden=!d;if(!d){mic.hidden=true;return}mic.hidden=false;
  d.onPartial(({text})=>{$('#heard').textContent=text?'듣는 중: '+scrub(heardBuf+' '+text).text:'듣고 있어요… 말씀이 끝나면 잠시 기다려 주세요.'});
  d.onFinal(({text})=>{heardBuf=(heardBuf+' '+text).trim();$('#heard').textContent='들은 말: '+scrub(heardBuf).text;clearTimeout(finT);finT=setTimeout(()=>d.stop().catch(()=>{}),1300)});
  d.onState(({state})=>{mic.classList.toggle('on',state==='listening');if(state==='idle'&&heardBuf){const t=heardBuf;heardBuf='';understand(t,'voice')}});
@@ -1098,7 +1100,8 @@ use('dictation').then(async d=>{
  let fb=false;
  for(let i=0;i<60;i++){
   try{const r=await fetch('/stt',{cache:'no-store'});const j=await r.json();fb=!!j.fallback;
-   if(j.ready){setVoice('local',localDict());return}}catch(e){}
+   if(j.engine==='browser'){web();return}
+   if(j.ready){setVoice('local',localDict());return}}catch(e){fb=true}
   if(i===0){fb?web():setVoice('',null)}
   await new Promise(r=>setTimeout(r,5000));
  }

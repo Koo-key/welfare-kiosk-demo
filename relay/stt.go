@@ -97,7 +97,7 @@ func sttTick(s Settings, fails *int) time.Duration {
 			want, stt.msg = false, "음성 인식 모델 파일이 없어요 ("+filepath.Base(model)+"). '음성인식 설치'를 실행해 주세요"
 		}
 	} else {
-		stt.msg = "settings.ini 에서 꺼 둠 (stt = off)"
+		stt.msg = "쓰지 않음 (settings.ini 의 stt = " + s.STTEngine + ")"
 	}
 
 	running := stt.cmd != nil && !closed(stt.done)
@@ -210,7 +210,7 @@ func handleSTT(w http.ResponseWriter, r *http.Request) {
 	}
 	ready, msg := sttStatus()
 	if r.Method == http.MethodGet {
-		writeJSON(w, 200, map[string]any{"ready": ready, "fallback": s.STTFallback, "message": msg})
+		writeJSON(w, 200, map[string]any{"engine": s.STTEngine, "ready": ready, "fallback": s.STTFallback && s.STTEngine == "local", "message": msg})
 		return
 	}
 	if r.Method != http.MethodPost {

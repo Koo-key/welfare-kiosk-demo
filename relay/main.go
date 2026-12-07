@@ -53,6 +53,7 @@ type Settings struct {
 	Port            int
 	AllowedOrigins  []string
 	// 이 컴퓨터 안 음성 인식 (stt.go)
+	STTEngine   string // browser | local | off
 	STTOn       bool
 	STTModel    string
 	STTThreads  int
@@ -73,7 +74,7 @@ func settingsPath() string { return filepath.Join(baseDir, "settings.ini") }
 func parseSettings(b []byte) Settings {
 	s := Settings{Provider: "gemini", Model: "gemini-3.1-flash-lite", DailyLimit: 300, PerMinuteLimit: 20,
 		Timeout: 10 * time.Second, Port: 8787, ReasoningEffort: "",
-		STTOn: true, STTModel: "ggml-small-q8_0.bin", STTThreads: 4, STTTimeout: 20, STTPort: 8788}
+		STTEngine: "local", STTOn: true, STTModel: "ggml-small-q8_0.bin", STTThreads: 4, STTTimeout: 20, STTPort: 8788}
 	b = bytes.TrimPrefix(b, []byte{0xEF, 0xBB, 0xBF}) // 메모장 BOM
 	sc := bufio.NewScanner(bytes.NewReader(b))
 	for sc.Scan() {
@@ -118,7 +119,15 @@ func parseSettings(b []byte) Settings {
 				s.Port = n
 			}
 		case "stt":
-			s.STTOn = !isNo(v)
+			// browser = 크롬(구글) 음성 인식, local = 이 컴퓨터 안 위스퍼, off = 음성 입력 끔
+			switch strings.ToLower(v) {
+			case "local", "whisper", "위스퍼", "on":
+				s.STTEngine, s.STTOn = "local", true
+			case "off", "no", "끔":
+				s.STTEngine, s.STTOn = "off", false
+			case "browser", "chrome", "google", "구글", "크롬":
+				s.STTEngine, s.STTOn = "browser", false
+			}
 		case "stt_model":
 			if v != "" {
 				s.STTModel = v
@@ -512,7 +521,12 @@ func handleStatus(w http.ResponseWriter, r *http.Request) {
 	day, n := use.snapshot()
 	sttOK, sttMsg := sttStatus()
 	sttLine := "❌ " + sttMsg
-	if sttOK {
+	switch {
+	case s.STTEngine == "browser":
+		sttLine = "크롬(구글) 음성 인식 사용 중 · 이 컴퓨터 안 음성 인식으로 바꾸려면 settings.ini 에서 stt = local"
+	case s.STTEngine == "off":
+		sttLine = "꺼 둠 (버튼·글자로만 답해요)"
+	case sttOK:
 		sttLine = "✅ 켜져 있음 (목소리가 이 컴퓨터 밖으로 나가지 않아요) · 모델 " + s.STTModel
 	}
 	key := "없음 (settings.ini 에 넣어 주세요)"

@@ -71,10 +71,13 @@ try {
     Say '전원 연결 상태에서 화면 끄기·절전을 껐어요.' 'Green'
   }
 
-  # 6) 음성 인식 모델 받기 (실패해도 설치는 계속. 나중에 install-stt.bat 으로 다시)
+  # 6) 이 컴퓨터 안 음성 인식을 쓸 때(stt = browser·off 가 아닐 때) 모델 받기 (실패해도 설치는 계속. 나중에 install-stt.bat 으로 다시)
   Get-ChildItem $dest -Recurse -File | Unblock-File -ErrorAction SilentlyContinue
-  & "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$dest\install-stt.ps1" -Src $src
-  if ($LASTEXITCODE -ne 0) { Say '음성 인식 모델은 나중에 C:\welfare-kiosk\install-stt.bat 으로 다시 받을 수 있어요.' 'Yellow' }
+  $ini = Get-Content "$dest\settings.ini" -Encoding UTF8
+  if (-not ($ini -match '^\s*stt\s*=\s*(browser|chrome|google|off|no)\s*$')) {
+    & "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$dest\install-stt.ps1" -Src $src
+    if ($LASTEXITCODE -ne 0) { Say '음성 인식 모델은 나중에 C:\welfare-kiosk\install-stt.bat 으로 다시 받을 수 있어요.' 'Yellow' }
+  }
 
   Say ''
   Say '설치가 끝났어요!' 'Cyan'
