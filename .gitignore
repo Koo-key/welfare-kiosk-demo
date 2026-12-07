@@ -4,3 +4,4 @@ usage.txt
 relay.log*
 relay/dist/
 browser-profile/
+start-kiosk.log
