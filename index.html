@@ -256,6 +256,13 @@ const DEF={org:'○○동 행정복지센터',phone:'보건복지상담센터 12
    {n:'출생·사망·혼인 신고',d:'아기가 태어났을 때, 가족이 돌아가셨을 때, 결혼했을 때 신고해요.',b:'신분증, 출생증명서·사망진단서 등 (경우마다 달라요)',w:3,tel:'',k:'출생신고, 출생 신고, 사망신고, 사망 신고, 혼인신고, 혼인 신고, 결혼 신고, 돌아가셨'},
    {n:'확정일자',d:'전세·월세 계약서에 확정일자를 받아요.',b:'임대차계약서 원본, 신분증',w:3,tel:'',k:'확정일자, 확정 일자, 계약서 도장'},
    {n:'토지·건축물대장 등 증명서',d:'토지대장, 건축물대장, 지방세 납세증명서 등을 떼요.',b:'신분증',w:3,tel:'',k:'토지대장, 건축물대장, 납세증명, 지방세'}]},
+ /* 위층(2층) 업무. 창구 번호 없이 "2층으로 가세요"로 안내. 전화: 업무 담당 전화 → 2층 대표 전화 → 문의 전화.
+    p = 2층 안에서 어디(사무실·방 이름), floor = 층 이름(다른 층이면 '3층'처럼 바꿀 수 있음) */
+ up:{floor:'2층',how:'엘리베이터나 계단으로 올라가세요.',phone:'(2층 대표 전화 확인 필요)',
+  tasks:[{n:'자치회관 프로그램',d:'노래교실, 요가, 서예 같은 주민 강좌를 신청하고 안내받아요.',b:'',p:'자치회관 사무실',tel:'',k:'자치회관, 문화강좌, 주민강좌, 강좌, 노래교실, 요가, 서예, 탁구, 취미, 배우고 싶'},
+   {n:'주민자치회',d:'주민자치회 활동과 회의를 안내받아요.',b:'',p:'주민자치회 사무실',tel:'',k:'주민자치, 자치회, 자치위원'},
+   {n:'회의실·다목적실 대관',d:'주민 모임에 쓸 회의실이나 다목적실을 빌려요.',b:'',p:'자치회관 사무실',tel:'',k:'대관, 회의실, 다목적실, 강당, 장소 빌, 모임 장소'},
+   {n:'작은도서관',d:'책을 읽거나 빌려요.',b:'',p:'작은도서관',tel:'',k:'도서관, 책 빌, 책 읽, 책 반납'}]},
  voice:{pick:'male',pitch:1,rate:.95},
  apts:[{apt:'햇살마을 1단지',dongs:'101동, 102동, 103동, 104동, 105동',w:6},{apt:'햇살마을 2단지',dongs:'201동, 202동, 203동',w:7},{apt:'푸른숲아파트',dongs:'1동, 2동, 3동, 4동',w:7},{apt:'아파트가 아니에요 (주택·빌라)',dongs:'1~5통',w:6},{apt:'아파트가 아니에요 (주택·빌라)',dongs:'6~10통',w:7}]};
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -269,13 +276,24 @@ function loadCiv(c){
   tasks:(x.tasks||[]).map(t=>({n:String(t.n??''),d:String(t.d??''),b:String(t.b??''),w:t.w,tel:String(t.tel??''),k:String(t.k??'')}))};
  return out;
 }
+/* 2층 업무 설정 읽기. 예전 설정 파일(up 없음)이면 기본 예시를 넣음 */
+function loadUp(c){
+ const x=c&&c.up&&Array.isArray(c.up.tasks)?c.up:clone(DEF.up);
+ return{floor:String(x.floor??'').trim()||'2층',how:String(x.how??''),phone:String(x.phone??''),
+  tasks:(x.tasks||[]).map(t=>({n:String(t.n??''),d:String(t.d??''),b:String(t.b??''),p:String(t.p??''),tel:String(t.tel??''),k:String(t.k??'')}))};
+}
+CFG.up=loadUp(RAW||{});
 CFG.civ=loadCiv(RAW||{});CFG.voice=Object.assign(clone(DEF.voice),CFG.voice||{});
 const winName=n=>(CFG.wins.find(w=>+w.n===+n)||{name:''}).name;
 /* 약도·통계에서 창구를 가리키는 열쇠: 복지 창구 '3', 행정 창구 'c1'(= 행정 1번) */
 const civName=n=>((CFG.civ&&CFG.civ.wins||[]).find(w=>+w.n===+n)||{name:''}).name;
 const isCiv=k=>/^c\d+$/.test(String(k));
-const keyLabel=k=>isCiv(k)?`행정 ${String(k).slice(1)}번`:`${k}번`;
-const keyShort=k=>isCiv(k)?`행${String(k).slice(1)}`:String(k);
+/* 2층 업무: 약도 열쇠 'ev'(엘리베이터)·'st'(계단), 통계 열쇠 'up'(= 2층) */
+const UPK={ev:'엘리베이터',st:'계단'};
+const isUp=k=>k==='up'||k in UPK;
+const upFloor=()=>String((CFG.up&&CFG.up.floor)||'').trim()||'2층';
+const keyLabel=k=>isCiv(k)?`행정 ${String(k).slice(1)}번`:k==='up'?upFloor():k in UPK?UPK[k]:`${k}번`;
+const keyShort=k=>isCiv(k)?`행${String(k).slice(1)}`:k==='ev'?'EV':k==='st'?'계단':k==='up'?upFloor():String(k);
 
 /* 질문: 버튼으로 고르거나 말로 답함. k = 음성 인식용 핵심어 */
 const Q=[
@@ -345,7 +363,7 @@ const kws=s=>String(s.k||'').split(/[,，]/).map(w=>w.trim()).filter(Boolean);
 let SV=[],kwReady=false;
 function applyCfg(){
  SV=CFG.svcs.map(c=>{const b=SV0.find(s=>s.id===c.id),fixed=b&&sameR(c.r,R0[c.id]);return Object.assign({},c,{w:+c.w,f:fixed?b.f:null})});
- if(kwReady){SV.forEach(s=>kws(s).forEach(w=>KW.add(w)));(CFG.orgs||[]).forEach(o=>(o.progs||[]).forEach(p=>String(p.k||'').split(/[,，]/).map(w=>w.trim()).filter(Boolean).forEach(w=>KW.add(w))));(CFG.civ.tasks||[]).forEach(t=>String(t.k||'').split(/[,，]/).map(w=>w.trim()).filter(Boolean).forEach(w=>KW.add(w)))}
+ if(kwReady){SV.forEach(s=>kws(s).forEach(w=>KW.add(w)));(CFG.orgs||[]).forEach(o=>(o.progs||[]).forEach(p=>String(p.k||'').split(/[,，]/).map(w=>w.trim()).filter(Boolean).forEach(w=>KW.add(w))));(CFG.civ.tasks||[]).forEach(t=>String(t.k||'').split(/[,，]/).map(w=>w.trim()).filter(Boolean).forEach(w=>KW.add(w)));(CFG.up.tasks||[]).forEach(t=>String(t.k||'').split(/[,，]/).map(w=>w.trim()).filter(Boolean).forEach(w=>KW.add(w)))}
 }
 const pass=(r,p,kw)=>['age','house','inc'].every(g=>!r[g].length||r[g].includes(p[g]))&&(!r.x.length||r.x.some(v=>p.x.has(v)))&&(kw||!r.need.length||p.need==='any'||r.need.includes(p.need));
 function score(s,p){
@@ -482,12 +500,13 @@ function home(){
  <button class="big" id="go" type="button">시작하기</button>
  <div class="quick"><h2>찾는 창구가 따로 있으세요?</h2>
  <p>아래 마이크를 누르고 <b>"${esc(exAddr())}"</b>처럼 말씀하시면 담당 복지플래너 창구를 바로 알려 드려요. 아파트 이름이나 동 번호만 말씀하셔도 돼요. "등본", "전입신고", "금연 상담"처럼 찾는 업무를 말씀하시면 민원 창구와 보건소·구청 업무도 찾아 드려요.</p>
- <div class="row"><button class="ghost" id="byHome" type="button">단지와 동을 눌러서 찾기</button>${civTasks().length?'<button class="ghost" id="byCiv" type="button">민원 업무 찾기 (등본·전입신고 등)</button>':''}<button class="ghost" id="byOrg" type="button">보건소·구청 업무 찾기</button></div>
+ <div class="row"><button class="ghost" id="byHome" type="button">단지와 동을 눌러서 찾기</button>${civTasks().length?'<button class="ghost" id="byCiv" type="button">민원 업무 찾기 (등본·전입신고 등)</button>':''}${upTasks().length?`<button class="ghost" id="byUp" type="button">${esc(upFloor())} 업무 찾기</button>`:''}<button class="ghost" id="byOrg" type="button">보건소·구청 업무 찾기</button></div>
  <p class="note" style="margin-top:10px">호수는 말씀하지 않으셔도 돼요. 말씀하셔도 바로 지우고, 단지와 동은 창구를 찾는 데만 써요.<span id="vnote">${voiceNote()?' '+voiceNote():''}</span></p></div>
  <p class="note" style="margin-top:22px">센터 이름, 창구 배치, 단지 이름, 서비스 조건은 데모용 예시입니다. 대화 내용은 저장하지 않습니다.</p>
  <button class="ghost" id="adm" type="button" style="margin-top:8px">직원 설정</button>`;
  $('#adm').onclick=pinScreen;
  $('#heard').textContent='';
+ if($('#byUp'))$('#byUp').onclick=()=>{S.sess={done:0,print:0,mode:{touch:1}};track('start');track('h',new Date().getHours());track('mode','touch');upScreen()};
  if($('#byCiv'))$('#byCiv').onclick=()=>{S.sess={done:0,print:0,mode:{touch:1}};track('start');track('h',new Date().getHours());track('mode','touch');civScreen()};
  $('#byOrg').onclick=()=>{S.sess={done:0,print:0,mode:{touch:1}};track('start');track('h',new Date().getHours());track('mode','touch');findScreen()};
  $('#byHome').onclick=()=>{S.sess={done:0,print:0,mode:{touch:1}};track('start');track('h',new Date().getHours());track('mode','touch');aptStep(false)};
@@ -666,7 +685,7 @@ function mapCustom(M,wins,ed){
   if(d>cut+3*u)arrow=`<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(ex)}" y2="${f(ey)}" stroke="#fff" stroke-width="${f(2.6*u)}" stroke-linecap="round"/>
   <line x1="${f(x1)}" y1="${f(y1)}" x2="${f(ex)}" y2="${f(ey)}" stroke="#111" stroke-width="${f(1.1*u)}" stroke-dasharray="${f(2.6*u)} ${f(1.6*u)}" stroke-linecap="round" marker-end="url(#mk)"/>`}
  const dot=(n,big,sel)=>{const [x,y]=P(n),r=(big?5.5:4.2)*u;
-  return `${sel?`<circle cx="${f(x)}" cy="${f(y)}" r="${f(r+2*u)}" fill="none" stroke="#e11d48" stroke-width="${f(.9*u)}" stroke-dasharray="${f(1.5*u)} ${f(1*u)}"/>`:''}<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${big?'#111':'#fff'}" stroke="${big?'#fff':'#111'}" stroke-width="${f((big?.9:1)*u)}"/><text x="${f(x)}" y="${f(y+r*.42)}" text-anchor="middle" font-size="${f(r*(isCiv(n)?.9:1.25))}" fill="${big?'#fff':'#111'}">${esc(keyShort(n))}</text>`};
+  return `${sel?`<circle cx="${f(x)}" cy="${f(y)}" r="${f(r+2*u)}" fill="none" stroke="#e11d48" stroke-width="${f(.9*u)}" stroke-dasharray="${f(1.5*u)} ${f(1*u)}"/>`:''}<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${big?'#111':'#fff'}" stroke="${big?'#fff':'#111'}" stroke-width="${f((big?.9:1)*u)}"/><text x="${f(x)}" y="${f(y+r*.42)}" text-anchor="middle" font-size="${f(r*(isCiv(n)?.9:isUp(n)?.75:1.25))}" fill="${big?'#fff':'#111'}">${esc(keyShort(n))}</text>`};
  const lab=`font-family="Noto Sans KR,sans-serif" font-weight="700" paint-order="stroke" stroke="#fff" stroke-width="${f(1.2*u)}" stroke-linejoin="round"`;
  const hereMk=here?`<circle cx="${f(here[0])}" cy="${f(here[1])}" r="${f(2.4*u)}" fill="#e11d48" stroke="#fff" stroke-width="${f(.8*u)}"/>${ed&&ed.sel==='here'?`<circle cx="${f(here[0])}" cy="${f(here[1])}" r="${f(4.6*u)}" fill="none" stroke="#e11d48" stroke-width="${f(.9*u)}" stroke-dasharray="${f(1.5*u)} ${f(1*u)}"/>`:''}<text x="${f(here[0]+(here[0]>W*.7?-3.6*u:3.6*u))}" y="${f(here[1]+1.4*u)}" text-anchor="${here[0]>W*.7?'end':'start'}" font-size="${f(4*u)}" fill="#e11d48" ${lab}>지금 여기</text>`:'';
  const order=ed?show:[...show.filter(n=>n!==prim),...show.filter(n=>n===prim)];
@@ -677,14 +696,14 @@ function mapCustom(M,wins,ed){
 }
 let mapSel='here';
 function mapEd(D){
- const box=$('#mapEd');if(!box)return;const M=D.map,ws=[...[...new Set(D.wins.map(w=>+w.n).filter(n=>n>0))].sort((a,b)=>a-b).map(String),...[...new Set(((D.civ&&D.civ.wins)||[]).map(w=>+w.n).filter(n=>n>0))].sort((a,b)=>a-b).map(n=>'c'+n)];
+ const box=$('#mapEd');if(!box)return;const M=D.map,ws=[...[...new Set(D.wins.map(w=>+w.n).filter(n=>n>0))].sort((a,b)=>a-b).map(String),...[...new Set(((D.civ&&D.civ.wins)||[]).map(w=>+w.n).filter(n=>n>0))].sort((a,b)=>a-b).map(n=>'c'+n),...(((D.up&&D.up.tasks)||[]).some(t=>String(t.n).trim())?['ev','st']:[])];
  if(!M||!M.img){box.innerHTML=`<p class="note">지금은 기본 그림을 써요. 층 평면도, 손으로 그린 그림, 사진을 올리면 안내지에 그 그림이 들어가요.</p>`;return}
  const done=k=>k==='here'?!!M.here:!!(M.pts&&M.pts[k]);
  const T=['here',...ws];if(!T.includes(mapSel))mapSel='here';
  box.innerHTML=`<p class="note">아래에서 찍을 곳을 고르고 그림 위를 누르세요. 한 곳을 찍으면 다음 곳으로 넘어가요. 잘못 찍었으면 다시 고르고 다시 누르면 돼요.</p>
- <div class="chips mapT">${T.map(k=>`<button type="button" data-mt="${k}" aria-pressed="${k===mapSel}">${done(k)?'✓ ':''}${k==='here'?'지금 여기 (키오스크)':keyLabel(k)+' 창구'}</button>`).join('')}</div>
+ <div class="chips mapT">${T.map(k=>`<button type="button" data-mt="${k}" aria-pressed="${k===mapSel}">${done(k)?'✓ ':''}${k==='here'?'지금 여기 (키오스크)':k in UPK?`${esc(String(D.up.floor||'').trim()||'2층')} 가는 ${UPK[k]}`:keyLabel(k)+' 창구'}</button>`).join('')}</div>
  <div class="mapBox">${mapCustom(M,[],{all:ws,sel:mapSel})}</div>
- ${T.filter(k=>!done(k)).length?`<p class="note">아직 안 찍은 곳: ${T.filter(k=>!done(k)).map(k=>k==='here'?'지금 여기':keyLabel(k)).join(', ')}. 안 찍은 창구로 안내할 때는 기본 그림을 써요.</p>`:'<p class="note">모두 찍었어요. 맨 아래 저장을 눌러 주세요.</p>'}`;
+ ${T.filter(k=>!done(k)).length?`<p class="note">아직 안 찍은 곳: ${T.filter(k=>!done(k)).map(k=>k==='here'?'지금 여기':keyLabel(k)).join(', ')}. 안 찍은 창구로 안내할 때는 기본 그림을 써요. 2층 업무는 엘리베이터와 계단 중 찍은 곳으로 안내해요(엘리베이터 먼저).</p>`:'<p class="note">모두 찍었어요. 맨 아래 저장을 눌러 주세요.</p>'}`;
  box.querySelectorAll('[data-mt]').forEach(b=>b.onclick=()=>{mapSel=b.dataset.mt;mapEd(D)});
  const sv=box.querySelector('svg');
  sv.onclick=e=>{const r=sv.getBoundingClientRect(),x=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y=Math.min(1,Math.max(0,(e.clientY-r.top)/r.height)),p=[+x.toFixed(4),+y.toFixed(4)];
@@ -704,6 +723,7 @@ const whereOf=(o,p)=>{const d=deptOf(o,p);return[o.name,d&&d.floor,d?d.name:p.de
 function progList(){
  const L=SV.map(s=>({kind:'svc',s,n:s.n,k:kws(s),d:s.d}));
  (CFG.civ.tasks||[]).forEach(t=>{if(String(t.n).trim())L.push({kind:'civ',t,n:t.n,k:splitK(t.k),d:t.d})});
+ upTasks().forEach(t=>L.push({kind:'up',t,n:t.n,k:splitK(t.k),d:t.d}));
  (CFG.orgs||[]).forEach(o=>(o.progs||[]).forEach(p=>{if(String(p.n).trim())L.push({kind:'ext',o,p,n:p.n,k:splitK(p.k),d:p.d})}));
  return L;
 }
@@ -722,7 +742,7 @@ async function searchGo(raw){
   busy=true;$('#say').textContent='잠깐만요, 찾고 있어요…';startTalk('');
   const r=await askAI(`주민센터 안내 키오스크입니다. 주민이 이렇게 말했습니다: "${t}"
 아래는 안내할 수 있는 업무 목록입니다.
-${L.map((it,i)=>`${i}) ${it.kind==='ext'?`[${it.o.name}] `:it.kind==='civ'?'[우리 센터 민원] ':''}${it.n} - ${it.d||''}`).join('\n')}
+${L.map((it,i)=>`${i}) ${it.kind==='ext'?`[${it.o.name}] `:it.kind==='civ'?'[우리 센터 민원] ':it.kind==='up'?`[우리 센터 ${upFloor()}] `:''}${it.n} - ${it.d||''}`).join('\n')}
 주민이 찾는 업무와 맞는 번호를 많아야 3개 고르세요. 맞는 게 없으면 빈 배열.
 JSON으로만 답하세요: {"index":[번호...]}`);
   busy=false;endTalk();
@@ -736,12 +756,13 @@ JSON으로만 답하세요: {"index":[번호...]}`);
 function openHit(it){
  if(it.kind==='svc'){const s=it.s;result([s],[s.w],`안내지를 준비했어요. ${s.w}번 창구로 가세요. 아래 버튼을 눌러 안내지를 받아 가세요.`,'업무 찾기');return}
  if(it.kind==='civ'){civResult(it.t);return}
+ if(it.kind==='up'){upResult(it.t);return}
  extResult(it.o,it.p);
 }
 function found(hits){
  setStep('find','업무 찾기');dots(0);$('#heard').textContent='';
  body.innerHTML=`<h1>이 중에서 골라 주세요</h1><p class="lead">말씀하신 업무와 비슷한 것을 찾았어요.</p>
- <div class="opts">${hits.map((it,i)=>`<button class="opt" type="button" data-i="${i}"><b>${esc(it.n)}</b><span>${it.kind==='ext'?esc(whereOf(it.o,it.p)):it.kind==='civ'?`우리 센터 행정 ${esc(it.t.w)}번 창구`:`우리 센터 ${it.s.w}번 창구`}</span></button>`).join('')}</div>
+ <div class="opts">${hits.map((it,i)=>`<button class="opt" type="button" data-i="${i}"><b>${esc(it.n)}</b><span>${it.kind==='ext'?esc(whereOf(it.o,it.p)):it.kind==='civ'?`우리 센터 행정 ${esc(it.t.w)}번 창구`:it.kind==='up'?esc(`우리 센터 ${upWhere(it.t)}`):`우리 센터 ${it.s.w}번 창구`}</span></button>`).join('')}</div>
  <div class="row" style="margin-top:22px"><button class="ghost" id="more" type="button">기관별로 보기</button><button class="ghost" id="quit" type="button">처음으로</button></div>`;
  body.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{useMode('touch');openHit(hits[+b.dataset.i])});
  $('#more').onclick=()=>findScreen();$('#quit').onclick=home;
@@ -752,10 +773,11 @@ function findScreen(oi){
  const O=(CFG.orgs||[]).filter(o=>String(o.name).trim());
  if(oi==null){
   body.innerHTML=`<h1>찾는 업무를 말씀해 주세요</h1><p class="lead">아래 마이크를 누르고 "금연 상담", "여권 만들기"처럼 말씀하시면 우리 센터 업무와 보건소·구청 업무를 함께 찾아 드려요. 기관을 눌러서 찾아도 돼요.</p>
-  <div class="opts">${civTasks().length?`<button class="opt" type="button" id="toCiv"><b>우리 센터 민원 창구</b><span>등·초본, 전입신고, 인감 등 ${civTasks().length}가지 업무</span></button>`:''}${O.map((o,i)=>`<button class="opt" type="button" data-o="${i}"><b>${esc(o.name)}</b><span>${(o.progs||[]).filter(p=>String(p.n).trim()).length}가지 업무</span></button>`).join('')}</div>
+  <div class="opts">${civTasks().length?`<button class="opt" type="button" id="toCiv"><b>우리 센터 민원 창구</b><span>등·초본, 전입신고, 인감 등 ${civTasks().length}가지 업무</span></button>`:''}${upTasks().length?`<button class="opt" type="button" id="toUp"><b>우리 센터 ${esc(upFloor())}</b><span>${esc(upTasks().slice(0,3).map(t=>t.n).join(', '))} 등 ${upTasks().length}가지 업무</span></button>`:''}${O.map((o,i)=>`<button class="opt" type="button" data-o="${i}"><b>${esc(o.name)}</b><span>${(o.progs||[]).filter(p=>String(p.n).trim()).length}가지 업무</span></button>`).join('')}</div>
   <div class="row" style="margin-top:22px"><button class="ghost" id="quit" type="button">처음으로</button></div>`;
   body.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{useMode('touch');findScreen(+b.dataset.o)});
   if($('#toCiv'))$('#toCiv').onclick=()=>{useMode('touch');civScreen()};
+  if($('#toUp'))$('#toUp').onclick=()=>{useMode('touch');upScreen()};
   $('#quit').onclick=home;
   say('찾는 업무를 말씀해 주세요. 보건소나 구청 업무도 찾아 드려요.');return;
  }
@@ -802,6 +824,44 @@ function civSlip(t){
  ${map(['c'+w])}
  <div class="it"><span class="w">행${w}</span><b>${esc(t.n)}</b>${t.d?`<div>${esc(t.d)}</div>`:''}${String(t.b).trim()?`<div>준비물: ${esc(t.b)}</div>`:''}</div>
  <div class="f">개인정보는 저장하지 않았습니다.<br>등·초본 같은 증명서는 무인민원발급기나<br>정부24(gov.kr)에서도 뗄 수 있어요.</div></div>`;
+}
+/* ---------- 우리 센터 2층(위층) 업무 ----------
+   CFG.up={floor,how,phone,tasks:[{n,d,b,p,tel,k}]}  창구 번호 없이 "2층으로 가세요" + 엘리베이터·계단 약도 */
+const upTasks=()=>((CFG.up&&CFG.up.tasks)||[]).filter(t=>String(t.n).trim());
+const upTel=t=>String(t.tel||'').trim()||String(CFG.up.phone||'').trim()||String(CFG.phone||'').trim();
+const upWhere=t=>[upFloor(),String(t.p||'').trim()].filter(Boolean).join(' ');
+function upScreen(){
+ const F=upFloor();
+ setStep('find',`${F} 업무 찾기`);dots(0);$('#heard').textContent='';
+ const T=upTasks();
+ body.innerHTML=`<h1>${esc(F)}에서 하는 업무예요</h1><p class="lead">찾는 업무를 눌러 주세요. 아래 마이크를 누르고 말씀하셔도 돼요.</p>
+ <div class="opts">${T.map((t,i)=>`<button class="opt" type="button" data-t="${i}"><b>${esc(t.n)}</b><span>${esc(upWhere(t))}${t.d?' · '+esc(t.d):''}</span></button>`).join('')}</div>
+ <div class="row" style="margin-top:22px">${civTasks().length?'<button class="ghost" id="toCiv" type="button">민원 업무 찾기</button>':''}<button class="ghost" id="quit" type="button">처음으로</button></div>`;
+ body.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{useMode('touch');upResult(T[+b.dataset.t])});
+ if($('#toCiv'))$('#toCiv').onclick=()=>{useMode('touch');civScreen()};$('#quit').onclick=home;
+ say(`${F}에서 하는 업무예요. 찾는 업무를 눌러 주세요.`);
+}
+function upResult(t){
+ const F=upFloor(),tel=upTel(t),how=String(CFG.up.how||'').trim(),pl=String(t.p||'').trim();
+ setStep('result',`${F} 안내`);dots(0);$('#heard').textContent='';
+ if(S.sess){if(!S.sess.done){S.sess.done=1;track('done')}track('route','2층 안내');track('svc',`[${F}] ${t.n}`);track('win','up')}
+ S.slip=upSlip(t);
+ body.innerHTML=`<div class="result"><div>
+ <h1>${esc(F)}으로 가세요</h1><p class="lead">${esc(t.n)}${pl?` · ${esc(F)} ${esc(pl)}`:''}</p>
+ <div class="row" style="margin-bottom:18px"><button class="big" id="print" type="button">안내지 받기</button><button class="ghost" id="again" type="button">처음으로</button></div>
+ <div class="svc"><span class="badge">${esc(F)}</span><b>${esc(t.n)}</b>${t.d?`<div>${esc(t.d)}</div>`:''}${how?`<div class="note">가는 길: ${esc(how)}</div>`:''}${String(t.b).trim()?`<div class="note">준비물: ${esc(t.b)}</div>`:''}${tel?`<div class="note">문의 전화: ${esc(tel)}</div>`:''}</div>
+ <p class="note">2분 동안 쓰지 않으면 처음 화면으로 돌아가요.</p>
+ </div><div class="paper">${S.slip}</div></div>`;
+ $('#again').onclick=home;$('#print').onclick=printSlip;
+ say(`${t.n} 업무는 ${F}${pl?' '+pl:''}에서 해요. ${how?how+' ':''}아래 버튼을 눌러 안내지를 받아 가세요.`);
+}
+function upSlip(t){
+ const d=new Date(),pad=n=>String(n).padStart(2,'0'),when=`${d.getFullYear()}.${pad(d.getMonth()+1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`,F=upFloor(),tel=upTel(t),how=String(CFG.up.how||'').trim(),pl=String(t.p||'').trim();
+ return `<div class="rc"><div class="h"><div>${esc(CFG.org)}</div><div class="t">${esc(F)} 안내지</div><div>${when}</div></div>
+ <div class="go"><span class="n" style="text-align:center;font-size:${F.length>2?30:44}px">${esc(F)}<small style="display:block;font-size:22px">▲</small></span><span><span>가실 곳</span><b>${esc(F)}${pl?' '+esc(pl):''}</b>${how?`<span style="display:block">${esc(how)}</span>`:''}${tel?`<span style="display:block">☎ ${esc(tel)}</span>`:''}</span></div>
+ ${map(['ev','st'])}
+ <div class="it"><b>${esc(t.n)}</b>${t.d?`<div>${esc(t.d)}</div>`:''}${String(t.b).trim()?`<div>준비물: ${esc(t.b)}</div>`:''}</div>
+ <div class="f">이 업무는 창구가 아닌 ${esc(F)}에서 해요.<br>개인정보는 저장하지 않았습니다.</div></div>`;
 }
 function extResult(o,p){
  setStep('result','다른 기관 안내');dots(0);$('#heard').textContent='';
@@ -870,6 +930,14 @@ function bindCivEd(D){
  $('#cwAdd').onclick=()=>{D.civ.wins.push({n:Math.max(0,...D.civ.wins.map(w=>+w.n||0))+1,name:'',phone:''});admin(D,'',true)};
  $('#ctAdd').onclick=()=>{D.civ.tasks.push({n:'',d:'',b:'신분증',w:(D.civ.wins[0]||{n:''}).n,tel:'',k:''});admin(D,'',true);
   const r=body.querySelectorAll('[data-ct][data-tf="n"]'),el=r[r.length-1];if(el){el.scrollIntoView({block:'center'});el.focus()}};
+}
+function bindUpEd(D){
+ $('#upFloor').oninput=e=>D.up.floor=e.target.value;$('#upHow').oninput=e=>D.up.how=e.target.value;$('#upPhone').oninput=e=>D.up.phone=e.target.value;
+ $('#upFloor').onchange=()=>mapEd(D);
+ body.querySelectorAll('[data-ut]').forEach(el=>el.oninput=el.onchange=()=>{D.up.tasks[+el.dataset.ut][el.dataset.tf]=el.value});
+ body.querySelectorAll('[data-utdel]').forEach(b=>b.onclick=()=>{D.up.tasks.splice(+b.dataset.utdel,1);admin(D,'',true)});
+ $('#utAdd').onclick=()=>{D.up.tasks.push({n:'',d:'',b:'',p:'',tel:'',k:''});admin(D,'',true);
+  const r=body.querySelectorAll('[data-ut][data-tf="n"]');if(r.length)r[r.length-1].focus()};
 }
 function civSelects(D){/* 창구 번호·이름을 고치면 업무의 창구 고르기 목록만 다시 채움(화면 전체를 다시 그리면 저장 누른 것이 사라질 수 있음) */
  body.querySelectorAll('select[data-ct]').forEach(sel=>{const t=D.civ.tasks[+sel.dataset.ct],has=D.civ.wins.some(w=>+w.n===+t.w);
@@ -982,12 +1050,20 @@ async function loadCharImg(file){
 
 /* ---------- 안내지(약도 + 창구번호) ---------- */
 function map(wins){
- if(CFG.map&&CFG.map.img){const c=mapCustom(CFG.map,wins.map(String));if(c)return c}
+ const toUp=wins.some(w=>w in UPK);
+ if(CFG.map&&CFG.map.img){const ws=toUp?wins.filter(k=>CFG.map.pts&&CFG.map.pts[k]):wins.map(String);const c=ws.length&&mapCustom(CFG.map,ws);if(c)return c}
  const WS=[...CFG.wins].map(w=>+w.n).sort((a,b)=>a-b),N=Math.max(WS.length,1),sp=232/N,base=Math.min(14,sp/2-2);
  const X=w=>16+sp*(WS.indexOf(+w)+.5),here=[190,218];
  /* 행정 창구는 왼쪽 '행정 창구' 자리에 따로 (열쇠 'c1' = 행정 1번) */
  const CW=[...new Set(((CFG.civ&&CFG.civ.wins)||[]).map(w=>+w.n).filter(n=>n>0))].sort((a,b)=>a-b).map(n=>'c'+n),csp=CW.length?92/CW.length:0,cr=Math.min(11,csp/2-2),CY=k=>128+csp*(CW.indexOf(k)+.5);
- wins=wins.map(w=>isCiv(w)?String(w):+w).filter(w=>WS.includes(w)||CW.includes(w));
+ wins=toUp?[]:wins.map(w=>isCiv(w)?String(w):+w).filter(w=>WS.includes(w)||CW.includes(w));
+ /* 2층 가는 엘리베이터·계단: 오른쪽 벽 쪽 (기본 그림). 2층 업무가 있을 때만 그림 */
+ const UP=toUp||upTasks().length,upF=upFloor(),k=toUp?'#111':'#fff',kt=toUp?'#fff':'#111';
+ const upSvg=UP?`<text x="317" y="92" text-anchor="middle" font-size="11" font-weight="700" fill="#111">${esc(upF)}↑</text>
+ <rect x="304" y="96" width="26" height="30" fill="${k}" stroke="#111" stroke-width="2"/><text x="317" y="109" text-anchor="middle" font-size="9" fill="${kt}">▲▼</text><text x="317" y="121" text-anchor="middle" font-size="9" font-weight="700" fill="${kt}">EV</text>
+ <rect x="304" y="132" width="26" height="48" fill="${toUp?'#d4d4d4':'#fff'}" stroke="#111" stroke-width="2"/>${[0,1,2,3,4].map(i=>`<line x1="304" y1="${140+i*8}" x2="330" y2="${140+i*8}" stroke="#111" stroke-width="1.5"/>`).join('')}`:'';
+ const upRoute=toUp?`<polyline points="${here[0]},${here[1]-10} ${here[0]},112 292,112" fill="none" stroke="#111" stroke-width="4" stroke-dasharray="9 6" stroke-linecap="round" marker-end="url(#ar)"/>
+ <text x="282" y="104" text-anchor="end" font-size="12" font-weight="700" fill="#111">엘리베이터·계단</text>`:'';
  if(!wins.length)wins=[NaN];
  const route=(w,i)=>(typeof w==='number'&&isNaN(w))?'':CW.includes(w)?`<polyline points="${here[0]},${here[1]-10} ${here[0]},114 70,114 70,${CY(w).toFixed(1)} ${44+cr+(i?6:9)},${CY(w).toFixed(1)}" fill="none" stroke="${i?'#999':'#111'}" stroke-width="${i?3:4}" stroke-dasharray="${i?'4 5':'9 6'}" stroke-linecap="round" marker-end="url(#ar${i?'g':''})"/>`:`<polyline points="${here[0]},${here[1]-10} ${here[0]},104 ${X(w)},104 ${X(w)},${i?78:82}" fill="none" stroke="${i?'#999':'#111'}" stroke-width="${i?3:4}" stroke-dasharray="${i?'4 5':'9 6'}" stroke-linecap="round" marker-end="url(#ar${i?'g':''})"/>`;
  return `<svg viewBox="0 0 340 262" width="100%" role="img" aria-label="창구 가는 길 약도" style="display:block;font-family:'Noto Sans KR',sans-serif">
@@ -1004,7 +1080,7 @@ function map(wins){
  ${[0,1,2].map(r=>`<rect x="82" y="${128+r*24}" width="84" height="12" rx="3" fill="#ddd"/><rect x="214" y="${128+r*24}" width="84" height="12" rx="3" fill="#ddd"/>`).join('')}
  <text x="124" y="198" text-anchor="middle" font-size="13" fill="#555">대기석</text>
  <rect x="276" y="186" width="50" height="40" fill="#f3f4f6" stroke="#bbb"/><text x="301" y="211" text-anchor="middle" font-size="13" fill="#333">화장실</text>
- ${wins.slice(1).map((w,i)=>route(w,i+1)).join('')}${route(wins[0],0)}
+ ${upSvg}${wins.slice(1).map((w,i)=>route(w,i+1)).join('')}${route(wins[0],0)}${upRoute}
  <circle cx="${here[0]}" cy="${here[1]}" r="9" fill="#e11d48" stroke="#fff" stroke-width="3"/>
  <text x="${here[0]+16}" y="${here[1]+5}" font-size="14" font-weight="700" fill="#e11d48">지금 여기</text>
  </svg>`;
@@ -1098,6 +1174,14 @@ function admin(D,msg='',keep=false){
   <td><input data-ct="${j}" data-tf="tel" value="${esc(t.tel??'')}" inputmode="tel" placeholder="업무 담당 전화"></td><td><input data-ct="${j}" data-tf="k" value="${esc(t.k??'')}"></td><td><button class="del" type="button" data-ctdel="${j}">삭제</button></td></tr>`}).join('')}
  </tbody></table></div><button class="ghost" type="button" id="ctAdd">민원 업무 추가</button>
  <p class="note">전화는 업무 담당 전화가 있으면 그 번호, 비어 있으면 창구 전화, 그것도 없으면 민원 대표 전화가 안내지에 나와요. 담당자 이름은 적지 않아요(인사이동·개인정보). 핵심어는 주민이 이 말을 하면 이 업무를 찾아 주는 말이에요. 예: 등본, 초본</p></section>
+ <section><h2>2층 업무</h2><p class="note">자치회관 강좌, 주민자치회, 대관처럼 1층 창구가 아니라 2층에서 하는 업무예요. 이 업무로 안내되면 창구 번호 없이 "2층으로 가세요"와 엘리베이터·계단 약도, 2층 안의 장소, 전화를 안내지로 뽑아 드려요. 예시로 넣은 업무·장소·전화는 실제에 맞게 바꿔 주세요. 업무를 모두 지우면 첫 화면의 '2층 업무 찾기' 버튼도 사라져요.</p>
+ <label class="lab">층 이름 <input id="upFloor" value="${esc(D.up.floor??'')}" placeholder="2층"></label>
+ <label class="lab">가는 방법 <input id="upHow" value="${esc(D.up.how??'')}" placeholder="엘리베이터나 계단으로 올라가세요."></label>
+ <label class="lab">2층 대표 전화 <input id="upPhone" value="${esc(D.up.phone??'')}" inputmode="tel" placeholder="업무 전화가 없을 때 씀"></label>
+ <h3>업무</h3><p class="note">표가 넓으면 옆으로 밀어서 보세요.</p><div class="scroll"><table class="civT"><thead><tr><th>업무 이름</th><th>쉬운 설명</th><th>준비물</th><th>2층 어디 (사무실·방)</th><th>담당 전화</th><th>핵심어 (쉼표로)</th><th></th></tr></thead><tbody>
+ ${D.up.tasks.map((t,j)=>`<tr><td><input data-ut="${j}" data-tf="n" value="${esc(t.n??'')}"></td><td><input data-ut="${j}" data-tf="d" value="${esc(t.d??'')}"></td><td><input data-ut="${j}" data-tf="b" value="${esc(t.b??'')}"></td><td><input data-ut="${j}" data-tf="p" value="${esc(t.p??'')}" placeholder="자치회관 사무실"></td><td><input data-ut="${j}" data-tf="tel" value="${esc(t.tel??'')}" inputmode="tel" placeholder="업무 담당 전화"></td><td><input data-ut="${j}" data-tf="k" value="${esc(t.k??'')}"></td><td><button class="del" type="button" data-utdel="${j}">삭제</button></td></tr>`).join('')}
+ </tbody></table></div><button class="ghost" type="button" id="utAdd">2층 업무 추가</button>
+ <p class="note">전화는 업무 담당 전화가 있으면 그 번호, 비어 있으면 2층 대표 전화, 그것도 없으면 기본 정보의 문의 전화가 안내지에 나와요. 약도에서 '2층 가는 엘리베이터'·'2층 가는 계단' 자리를 찍으면 안내지 그림에 화살표로 나와요.</p></section>
  <section><h2>목소리</h2><p class="note">도우미가 말할 때 쓰는 목소리예요. 이 컴퓨터·브라우저에 들어 있는 한국어 목소리 중에서 골라요.</p>
  <div id="vcBox"></div></section>
  <section><h2>화면 색</h2><p class="note">왼쪽 바탕, 버튼, 고른 답에 쓰는 색이에요. 정당을 떠올리게 하는 색(파랑·빨강·노랑·주황·보라 등)은 피하시길 권해요. 글자 색은 자동으로 잘 보이게 맞춰요.</p>
@@ -1128,7 +1212,7 @@ function admin(D,msg='',keep=false){
  <p class="note">AI 연결 주소는 비워 두면 기본 AI를 써요. 미니PC 중계 프로그램에서 열었다면(주소가 http://localhost:8787) 비워 두어도 자동으로 연결돼요. 다른 AI 플랫폼으로 바꿀 때 개발 담당자가 넣어요.</p></section>
  <div class="row"><button class="big" id="save" type="button">저장</button><button class="ghost" id="exp" type="button">설정 파일 저장</button><label class="ghost" style="display:inline-flex;align-items:center;cursor:pointer">설정 파일 불러오기<input id="imp" type="file" accept=".json,application/json" hidden></label><button class="ghost" id="reset" type="button">처음 값으로</button><button class="ghost" id="quit" type="button">닫기</button></div></div>`;
  if(keep)body.scrollTop=top;
- mapEd(D);bindOrgEd(D);bindCivEd(D);voiceEd(D);
+ mapEd(D);bindOrgEd(D);bindCivEd(D);bindUpEd(D);voiceEd(D);
  $('#pwGo').onclick=()=>{const a=$('#pwA').value.trim(),b=$('#pwB').value.trim(),m=$('#pwMsg');
   const bad=a.length<4||a.length>12?'4~12자리로 정해 주세요.':a!==b?'두 번 넣은 비밀번호가 달라요.':a==='1234'||/^(\d)\1+$/.test(a)||'0123456789'.includes(a)?'1234, 1111처럼 쉬운 번호는 쓸 수 없어요.':'';
   if(bad){m.className='err';m.textContent=bad;return}
@@ -1180,6 +1264,8 @@ function admin(D,msg='',keep=false){
   D.civ.tasks.forEach((t,i)=>{const nm=String(t.n).trim()||`${i+1}번째 민원 업무`;
    if(!String(t.n).trim())err.push(`${nm}의 이름을 적어 주세요.`);
    if(!cn.includes(+t.w))err.push(`${nm}의 창구를 골라 주세요.`)});
+  D.up=loadUp(D);D.up.tasks=D.up.tasks.filter(t=>[t.n,t.d,t.p,t.k].some(v=>String(v||'').trim()));
+  D.up.tasks.forEach((t,i)=>{if(!String(t.n).trim())err.push(`${i+1}번째 2층 업무의 이름을 적어 주세요.`);t.n=String(t.n).trim()});
   D.svcs=D.svcs.filter(s=>[s.n,s.d,s.k].some(v=>String(v).trim()));
   D.svcs.forEach((s,i)=>{const nm=String(s.n).trim()||`${i+1}번째 서비스`;
    if(!String(s.n).trim())err.push(`${nm}의 이름을 적어 주세요.`);
@@ -1196,7 +1282,7 @@ function admin(D,msg='',keep=false){
   if(dl){try{await dl.save({filename:'복지안내_설정.json',data})}catch(e){}return}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download='복지안내_설정.json';a.click();};
  $('#imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;
-  try{const c=JSON.parse(await f.text());if(!Array.isArray(c.wins))throw 0;admin(Object.assign(clone(DEF),c,{pin:D.pin,svcs:loadSvcs(c),civ:loadCiv(c),voice:Object.assign(clone(DEF.voice),c.voice||{}),svcWin:{}}),'<p class="note">설정 파일을 불러왔어요. 저장을 눌러야 적용돼요.</p>')}
+  try{const c=JSON.parse(await f.text());if(!Array.isArray(c.wins))throw 0;admin(Object.assign(clone(DEF),c,{pin:D.pin,svcs:loadSvcs(c),civ:loadCiv(c),up:loadUp(c),voice:Object.assign(clone(DEF.voice),c.voice||{}),svcWin:{}}),'<p class="note">설정 파일을 불러왔어요. 저장을 눌러야 적용돼요.</p>')}
   catch(err){toast('설정 파일을 읽지 못했어요.')}};
 }
 
@@ -1219,7 +1305,7 @@ function stAgg(from,to){
  return A;
 }
 const MODE={touch:'버튼을 눌러 답함',voice:'말(음성)로 답함',text:'글자로 써서 답함'};
-const ROUTE_NOTE={'민원 안내':'우리 센터 민원(행정) 창구 안내','민원 업무 찾기':'민원 업무 찾기','다른 기관 안내':'다른 기관 업무 안내 (보건소·구청 등)','업무 찾기':'말한 업무로 우리 센터 창구 안내','동·호로 바로 안내':'동·호로 바로 담당 창구 안내 (질문 없이)','안내 결과':'맞춤 서비스 안내','담당 복지플래너':'담당 복지플래너 안내 (맞는 제도 없음 또는 직접 찾기)','상담 안내':'복지 상담 창구 안내 (단지를 모름)','창구 전체 안내':'창구 전체 안내 (질문 없이)'};
+const ROUTE_NOTE={'민원 안내':'우리 센터 민원(행정) 창구 안내','2층 안내':'우리 센터 2층(위층) 업무 안내','민원 업무 찾기':'민원 업무 찾기','다른 기관 안내':'다른 기관 업무 안내 (보건소·구청 등)','업무 찾기':'말한 업무로 우리 센터 창구 안내','동·호로 바로 안내':'동·호로 바로 담당 창구 안내 (질문 없이)','안내 결과':'맞춤 서비스 안내','담당 복지플래너':'담당 복지플래너 안내 (맞는 제도 없음 또는 직접 찾기)','상담 안내':'복지 상담 창구 안내 (단지를 모름)','창구 전체 안내':'창구 전체 안내 (질문 없이)'};
 const pct=(a,b)=>b?Math.round(a/b*100)+'%':'-';
 function stPeriods(){
  const t=new Date(),y=t.getFullYear(),m=t.getMonth(),D=(yy,mm,dd)=>dkey(new Date(yy,mm,dd)),today=dkey(t);
