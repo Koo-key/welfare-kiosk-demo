@@ -127,6 +127,11 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:4px solid
 .adm .chips label{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:2px solid var(--line);border-radius:22px;cursor:pointer;font-size:16px}
 .adm .chips input{width:20px;min-height:20px;height:20px;margin:0}
 .adm .chips label:has(input:checked){border-color:var(--blueInk);background:var(--soft);font-weight:700}
+.homeBtns{display:grid;gap:16px;margin:26px 0 0}
+.hb{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:118px;padding:14px 28px;border-radius:28px;border:3px solid var(--sun);background:var(--soft);color:var(--ink,#111);font-family:"Do Hyeon",sans-serif;font-size:40px;line-height:1.15;cursor:pointer}
+.hb small{font-family:"Noto Sans KR",sans-serif;font-size:19px;font-weight:500;opacity:.8;margin-top:4px}
+.hb.main{background:var(--sun);color:var(--sunInk);min-height:140px;font-size:48px}
+.admBtn{margin-top:18px;min-height:56px;font-size:20px;padding:0 26px}
 .quick{margin:28px 0 0;padding:18px 20px;border:2px solid var(--line);border-radius:18px}
 .quick h2{font-size:26px}
 .quick p{margin:0 0 12px}
@@ -494,21 +499,18 @@ function home(){
  stopVoice();S.qi=0;S.ans={};S.x=new Set();S.services=[];S.said='';S.sess=null;S.aptCtx=null;S.pickC=null;
  setStep('home','처음 화면');dots(0);
  $('.org span').textContent=CFG.org;$('#say').textContent='안녕하세요! 받을 수 있는 복지 서비스를 쉽게 찾아 드릴게요.';S.lastSay=$('#say').textContent;
- body.innerHTML=`<h1>받을 수 있는 복지 서비스, 말로 물어보세요</h1>
- <p class="lead">질문 다섯 개에 답하시면 맞는 서비스를 찾아서, 가실 창구를 그림으로 뽑아 드려요.</p>
- <ol class="steps"><li><span class="num">1</span>개인정보 이용에 동의해요</li><li><span class="num">2</span>도우미의 질문에 말이나 버튼으로 답해요</li><li><span class="num">3</span>창구 번호와 약도가 담긴 안내지를 받아요</li></ol>
- <button class="big" id="go" type="button">시작하기</button>
- <div class="quick"><h2>찾는 창구가 따로 있으세요?</h2>
- <p>아래 마이크를 누르고 <b>"${esc(exAddr())}"</b>처럼 말씀하시면 담당 복지플래너 창구를 바로 알려 드려요. 아파트 이름이나 동 번호만 말씀하셔도 돼요. "등본", "전입신고", "금연 상담"처럼 찾는 업무를 말씀하시면 민원 창구와 보건소·구청 업무도 찾아 드려요.</p>
- <div class="row"><button class="ghost" id="byHome" type="button">단지와 동을 눌러서 찾기</button>${civTasks().length?'<button class="ghost" id="byCiv" type="button">민원 업무 찾기 (등본·전입신고 등)</button>':''}${upTasks().length?`<button class="ghost" id="byUp" type="button">${esc(upFloor())} 업무 찾기</button>`:''}<button class="ghost" id="byOrg" type="button">보건소·구청 업무 찾기</button></div>
- <p class="note" style="margin-top:10px">호수는 말씀하지 않으셔도 돼요. 말씀하셔도 바로 지우고, 단지와 동은 창구를 찾는 데만 써요.<span id="vnote">${voiceNote()?' '+voiceNote():''}</span></p></div>
- <p class="note" style="margin-top:22px">센터 이름, 창구 배치, 단지 이름, 서비스 조건은 데모용 예시입니다. 대화 내용은 저장하지 않습니다.</p>
- <button class="ghost" id="adm" type="button" style="margin-top:8px">직원 설정</button>`;
+ body.innerHTML=`<h1>무엇을 도와드릴까요?</h1>
+ <p class="lead">아래 마이크를 누르고 말씀하시거나, 버튼을 눌러 주세요.</p>
+ <div class="homeBtns">
+ <button class="hb main" id="go" type="button">시작하기<small>받을 수 있는 복지 서비스 찾기</small></button>
+ <button class="hb" id="byHome" type="button">단지와 동 찾기<small>담당 복지플래너 창구</small></button>
+ ${civTasks().length?'<button class="hb" id="byCiv" type="button">민원 업무 찾기<small>등본·전입신고·인감 등</small></button>':''}
+ </div>
+ <p class="note" style="margin-top:18px">호수는 말씀하지 않으셔도 돼요. 대화 내용은 저장하지 않아요.<span id="vnote">${voiceNote()?' '+voiceNote():''}</span></p>
+ <button class="ghost admBtn" id="adm" type="button">직원 설정</button>`;
  $('#adm').onclick=pinScreen;
  $('#heard').textContent='';
- if($('#byUp'))$('#byUp').onclick=()=>{S.sess={done:0,print:0,mode:{touch:1}};track('start');track('h',new Date().getHours());track('mode','touch');upScreen()};
  if($('#byCiv'))$('#byCiv').onclick=()=>{S.sess={done:0,print:0,mode:{touch:1}};track('start');track('h',new Date().getHours());track('mode','touch');civScreen()};
- $('#byOrg').onclick=()=>{S.sess={done:0,print:0,mode:{touch:1}};track('start');track('h',new Date().getHours());track('mode','touch');findScreen()};
  $('#byHome').onclick=()=>{S.sess={done:0,print:0,mode:{touch:1}};track('start');track('h',new Date().getHours());track('mode','touch');aptStep(false)};
  $('#go').onclick=()=>{S.sess={done:0,print:0,mode:{}};track('start');track('h',new Date().getHours());consent()};
 }
