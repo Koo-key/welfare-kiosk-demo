@@ -5,6 +5,7 @@
 //   - GET  /        : web 폴더의 키오스크 앱(index.html)을 보여 줍니다.
 //   - POST /ai      : 앱이 보내는 {"prompt": "..."} 를 AI 회사에 전달하고 {"index":[...]} 로 돌려줍니다.
 //   - GET  /status  : 오늘 사용 횟수, 한도, 모델 등 상태 확인(키는 보이지 않음).
+//   - GET/POST /stt : 이 컴퓨터 안 음성 인식(위스퍼). stt.go 참고.
 //
 // AI 회사를 바꾸려면 settings.ini 의 provider / model / api_key 만 고치면 됩니다.
 // 새 회사를 추가하려면 아래 callProvider 에 경우 하나를 더하면 됩니다.
@@ -13,6 +14,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"crypto/subtle"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -34,7 +36,7 @@ import (
 //go:embed settings.example.ini
 var exampleSettings []byte
 
-const version = "1.0.0"
+const version = "1.1.0"
 
 var baseDir string
 
@@ -51,6 +53,15 @@ type Settings struct {
 	APIURL          string
 	Port            int
 	AllowedOrigins  []string
+	AdminPin        string // 직원 설정 비밀번호를 잊었을 때 쓰는 비상 비밀번호 (비우면 안 씀)
+	// 이 컴퓨터 안 음성 인식 (stt.go)
+	STTEngine   string // browser | local | off
+	STTOn       bool
+	STTModel    string
+	STTThreads  int
+	STTTimeout  int
+	STTPort     int
+	STTFallback bool
 }
 
 var (
@@ -64,7 +75,8 @@ func settingsPath() string { return filepath.Join(baseDir, "settings.ini") }
 
 func parseSettings(b []byte) Settings {
 	s := Settings{Provider: "gemini", Model: "gemini-3.1-flash-lite", DailyLimit: 300, PerMinuteLimit: 20,
-		Timeout: 10 * time.Second, Port: 8787, ReasoningEffort: ""}
+		Timeout: 10 * time.Second, Port: 8787, ReasoningEffort: "",
+		STTEngine: "browser", STTOn: false, STTModel: "ggml-small-q8_0.bin", STTThreads: 4, STTTimeout: 20, STTPort: 8788}
 	b = bytes.TrimPrefix(b, []byte{0xEF, 0xBB, 0xBF}) // 메모장 BOM
 	sc := bufio.NewScanner(bytes.NewReader(b))
 	for sc.Scan() {
@@ -108,6 +120,36 @@ func parseSettings(b []byte) Settings {
 			if n := num(8787); n > 0 && n < 65536 {
 				s.Port = n
 			}
+		case "stt":
+			// browser = 크롬(구글) 음성 인식, local = 이 컴퓨터 안 위스퍼, off = 음성 입력 끔
+			switch strings.ToLower(v) {
+			case "local", "whisper", "위스퍼", "on":
+				s.STTEngine, s.STTOn = "local", true
+			case "off", "no", "끔":
+				s.STTEngine, s.STTOn = "off", false
+			default: // browser, chrome, google ...
+				s.STTEngine, s.STTOn = "browser", false
+			}
+		case "admin_pin":
+			s.AdminPin = v
+		case "stt_model":
+			if v != "" {
+				s.STTModel = v
+			}
+		case "stt_threads":
+			if n := num(4); n > 0 && n <= 64 {
+				s.STTThreads = n
+			}
+		case "stt_timeout_seconds":
+			if n := num(20); n > 0 {
+				s.STTTimeout = n
+			}
+		case "stt_port":
+			if n := num(8788); n > 0 && n < 65536 {
+				s.STTPort = n
+			}
+		case "browser_stt_fallback":
+			s.STTFallback = !isNo(v)
 		case "allowed_origins":
 			s.AllowedOrigins = nil
 			for _, o := range strings.Split(v, ",") {
@@ -118,6 +160,15 @@ func parseSettings(b []byte) Settings {
 		}
 	}
 	return s
+}
+
+// off, no, false, 0, 끔, 아니오 → 끔
+func isNo(v string) bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "off", "no", "false", "0", "n", "끔", "아니오", "아니요":
+		return true
+	}
+	return false
 }
 
 // 파일이 바뀌었으면 다시 읽음 → 메모장에서 저장하면 바로 적용
@@ -469,16 +520,79 @@ func handleAI(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"index": idx})
 }
 
+// 직원 설정 비상 비밀번호 확인: POST /pin {"pin":"..."} → {"ok":true|false}
+// 비밀번호 자체는 돌려주지 않음. 틀리면 1초 쉬고, 1분에 5번 넘게 틀리면 잠시 막음.
+var pinMu sync.Mutex
+var pinFails []time.Time
+
+func handlePin(w http.ResponseWriter, r *http.Request) {
+	s := getSettings()
+	if !cors(w, r, s) {
+		writeJSON(w, 403, map[string]any{"ok": false})
+		return
+	}
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(204)
+		return
+	}
+	if r.Method != http.MethodPost {
+		writeJSON(w, 405, map[string]any{"ok": false})
+		return
+	}
+	var in struct {
+		Pin string `json:"pin"`
+	}
+	_ = json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&in)
+	pinMu.Lock()
+	now := time.Now()
+	keep := pinFails[:0]
+	for _, t := range pinFails {
+		if now.Sub(t) < time.Minute {
+			keep = append(keep, t)
+		}
+	}
+	pinFails = keep
+	locked := len(pinFails) >= 5
+	pinMu.Unlock()
+	if locked {
+		writeJSON(w, 429, map[string]any{"ok": false, "error": "여러 번 틀려서 1분 뒤에 다시 해 주세요"})
+		return
+	}
+	want := strings.TrimSpace(s.AdminPin)
+	got := strings.TrimSpace(in.Pin)
+	if want == "" || got == "" || subtle.ConstantTimeCompare([]byte(want), []byte(got)) != 1 {
+		pinMu.Lock()
+		pinFails = append(pinFails, now)
+		pinMu.Unlock()
+		time.Sleep(time.Second)
+		writeJSON(w, 200, map[string]any{"ok": false})
+		return
+	}
+	log.Printf("직원 설정: settings.ini 의 비상 비밀번호로 들어옴")
+	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
 func handleStatus(w http.ResponseWriter, r *http.Request) {
 	s := getSettings()
 	day, n := use.snapshot()
+	sttOK, sttMsg := sttStatus()
+	sttLine := "❌ " + sttMsg
+	switch {
+	case s.STTEngine == "browser":
+		sttLine = "크롬(구글) 음성 인식 사용 중 · 이 컴퓨터 안 음성 인식으로 바꾸려면 settings.ini 에서 stt = local"
+	case s.STTEngine == "off":
+		sttLine = "꺼 둠 (버튼·글자로만 답해요)"
+	case sttOK:
+		sttLine = "✅ 켜져 있음 (목소리가 이 컴퓨터 밖으로 나가지 않아요) · 모델 " + s.STTModel
+	}
 	key := "없음 (settings.ini 에 넣어 주세요)"
 	if s.APIKey != "" {
 		key = "들어 있음"
 	}
 	if strings.Contains(r.URL.RawQuery, "json") {
 		writeJSON(w, 200, map[string]any{"ok": true, "version": version, "provider": s.Provider, "model": s.Model,
-			"day": day, "used": n, "daily_limit": s.DailyLimit, "has_key": s.APIKey != "", "settings_error": setErr})
+			"day": day, "used": n, "daily_limit": s.DailyLimit, "has_key": s.APIKey != "", "settings_error": setErr,
+			"stt_ready": sttOK, "stt_model": s.STTModel, "stt_message": sttMsg})
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -492,9 +606,10 @@ func handleStatus(w http.ResponseWriter, r *http.Request) {
 <tr><td>AI 회사</td><td>%s</td></tr>
 <tr><td>모델</td><td>%s</td></tr>
 <tr><td>API 키</td><td>%s</td></tr>
+<tr><td>음성 인식</td><td>%s</td></tr>
 <tr><td>설정 파일</td><td>%s</td></tr>
 <tr><td>프로그램 버전</td><td>%s</td></tr></table>
-<p><a href="/">키오스크 화면 열기</a></p>`, e(day), n, s.DailyLimit, e(s.Provider), e(s.Model), e(key), e(settingsPath()+" "+setErr), version)
+<p><a href="/">키오스크 화면 열기</a></p>`, e(day), n, s.DailyLimit, e(s.Provider), e(s.Model), e(key), e(sttLine), e(settingsPath()+" "+setErr), version)
 }
 
 func main() {
@@ -527,6 +642,8 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ai", handleAI)
 	mux.HandleFunc("/status", handleStatus)
+	mux.HandleFunc("/pin", handlePin)
+	mux.HandleFunc("/stt", handleSTT)
 	// 캐릭터 그림: C:\welfare-kiosk\캐릭터 폴더의 PNG 를 /캐릭터/... 로 (앱이 상대 주소로 불러 봄)
 	chars := http.StripPrefix("/캐릭터/", http.FileServer(http.Dir(filepath.Join(baseDir, "캐릭터"))))
 	mux.HandleFunc("/캐릭터/", func(w http.ResponseWriter, r *http.Request) {
@@ -560,5 +677,8 @@ func main() {
 		mux.ServeHTTP(w, r)
 	})
 	srv := &http.Server{Handler: guard, ReadHeaderTimeout: 10 * time.Second}
-	log.Fatal(srv.Serve(ln))
+	go sttSupervise()
+	err = srv.Serve(ln)
+	sttStop()
+	log.Fatal(err)
 }
