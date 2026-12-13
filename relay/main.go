@@ -36,7 +36,7 @@ import (
 //go:embed settings.example.ini
 var exampleSettings []byte
 
-const version = "1.1.0"
+const version = "1.2.0"
 
 var baseDir string
 
@@ -62,6 +62,11 @@ type Settings struct {
 	STTTimeout  int
 	STTPort     int
 	STTFallback bool
+	// 네이버 클로바 음성 인식 (stt = clova)
+	STTDailyLimit int
+	ClovaKey      string
+	ClovaKeyID    string
+	ClovaURL      string
 }
 
 var (
@@ -76,7 +81,7 @@ func settingsPath() string { return filepath.Join(baseDir, "settings.ini") }
 func parseSettings(b []byte) Settings {
 	s := Settings{Provider: "gemini", Model: "gemini-3.1-flash-lite", DailyLimit: 300, PerMinuteLimit: 20,
 		Timeout: 10 * time.Second, Port: 8787, ReasoningEffort: "",
-		STTEngine: "browser", STTOn: false, STTModel: "ggml-small-q8_0.bin", STTThreads: 4, STTTimeout: 20, STTPort: 8788}
+		STTEngine: "browser", STTOn: false, STTModel: "ggml-small-q8_0.bin", STTThreads: 4, STTTimeout: 20, STTPort: 8788, STTDailyLimit: 300}
 	b = bytes.TrimPrefix(b, []byte{0xEF, 0xBB, 0xBF}) // 메모장 BOM
 	sc := bufio.NewScanner(bytes.NewReader(b))
 	for sc.Scan() {
@@ -125,6 +130,8 @@ func parseSettings(b []byte) Settings {
 			switch strings.ToLower(v) {
 			case "local", "whisper", "위스퍼", "on":
 				s.STTEngine, s.STTOn = "local", true
+			case "clova", "클로바", "naver", "네이버":
+				s.STTEngine, s.STTOn = "clova", false
 			case "off", "no", "끔":
 				s.STTEngine, s.STTOn = "off", false
 			default: // browser, chrome, google ...
@@ -132,6 +139,14 @@ func parseSettings(b []byte) Settings {
 			}
 		case "admin_pin":
 			s.AdminPin = v
+		case "stt_daily_limit":
+			s.STTDailyLimit = num(s.STTDailyLimit)
+		case "clova_secret", "clova_key":
+			s.ClovaKey = v
+		case "clova_key_id":
+			s.ClovaKeyID = v
+		case "clova_url":
+			s.ClovaURL = v
 		case "stt_model":
 			if v != "" {
 				s.STTModel = v
@@ -195,18 +210,20 @@ func getSettings() Settings {
 // ---------------------------------------------------------------- 사용 횟수 (하루 한도)
 
 type usage struct {
+	file   string
 	mu     sync.Mutex
 	day    string
 	count  int
 	minute []time.Time
 }
 
-var use usage
+var use = usage{file: "usage.txt"}        // AI 호출
+var sttUse = usage{file: "usage-stt.txt"} // 클로바 음성 인식
 
-func usagePath() string { return filepath.Join(baseDir, "usage.txt") }
+func (u *usage) path() string { return filepath.Join(baseDir, u.file) }
 
 func (u *usage) load() {
-	b, err := os.ReadFile(usagePath())
+	b, err := os.ReadFile(u.path())
 	if err != nil {
 		return
 	}
@@ -220,13 +237,13 @@ func (u *usage) load() {
 func today() string { return time.Now().Format("2006-01-02") }
 
 // 호출 가능하면 횟수를 하나 올리고 "" 반환, 아니면 이유 반환
-func (u *usage) take(s Settings) string {
+func (u *usage) take(limit, perMinute int) string {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	if d := today(); u.day != d {
 		u.day, u.count = d, 0
 	}
-	if u.count >= s.DailyLimit {
+	if u.count >= limit {
 		return "daily_limit"
 	}
 	now := time.Now()
@@ -237,12 +254,12 @@ func (u *usage) take(s Settings) string {
 		}
 	}
 	u.minute = keep
-	if s.PerMinuteLimit > 0 && len(u.minute) >= s.PerMinuteLimit {
+	if perMinute > 0 && len(u.minute) >= perMinute {
 		return "per_minute_limit"
 	}
 	u.minute = append(u.minute, now)
 	u.count++
-	_ = os.WriteFile(usagePath(), []byte(fmt.Sprintf("%s %d\n", u.day, u.count)), 0o600)
+	_ = os.WriteFile(u.path(), []byte(fmt.Sprintf("%s %d\n", u.day, u.count)), 0o600)
 	return ""
 }
 
@@ -256,22 +273,135 @@ func (u *usage) snapshot() (string, int) {
 }
 
 // ---------------------------------------------------------------- 개인정보 한 번 더 지우기
-// 앱(scrub)에서 이미 지우지만, 혹시 남은 번호·이메일을 AI로 보내기 전에 한 번 더 지움.
+// 앱(scrub)에서 이미 지우지만, 혹시 남은 번호·생년월일·이름을 AI로 보내기 전에 한 번 더 지움.
+// (앱보다 조심스럽게: 번호·날짜는 넓게, 이름은 '이름은 ○○○', '저는 ○○○입니다' 꼴만)
 
-var scrubRules = []struct {
-	re  *regexp.Regexp
-	rep string
-}{
-	{regexp.MustCompile(`\d{6}\s*-?\s*[1-8]\d{6}`), "(주민번호 지움)"},
-	{regexp.MustCompile(`[\w.+-]+@[\w-]+\.[\w.]+`), "(이메일 지움)"},
-	{regexp.MustCompile(`0\d{1,2}[\s.-]?\d{3,4}[\s.-]?\d{4}`), "(전화번호 지움)"},
-	{regexp.MustCompile(`\d[\d\s-]{6,}\d`), "(번호 지움)"},
+const surnames = "김이박최정강조윤장임한오서신권황안송류전홍고문양손배백허유남심노하곽성차주우구민진나지엄채원천방공현함변염여추도석선설마길연위표명기반왕금옥육인맹제탁국어은편용예봉경사부"
+
+var compoundSur = []string{"남궁", "황보", "제갈", "선우", "독고", "사공", "서문", "동방"}
+
+var (
+	reRRN      = regexp.MustCompile(`\d{6}\s*-?\s*[1-8]\d{6}`)
+	reEmail    = regexp.MustCompile(`[\w.+-]+@[\w-]+\.[\w.]+`)
+	rePhone    = regexp.MustCompile(`0\d{1,2}(?:[\s.-]|에)*\d{3,4}(?:[\s.-]|에)*\d{4}`)
+	reYMD      = regexp.MustCompile(`((?:\d{2}|\d{4}|[천구백일이삼사오육칠팔십]{1,6})\s*년\s*(?:도\s*)?)(?:\d{1,2}|[일이삼사오육유칠팔구시십]{1,3})\s*월\s*(?:\d{1,2}|[일이삼사오육칠팔구십]{1,3})\s*일`)
+	reNumDate  = regexp.MustCompile(`\d+\s*[./-]\s*\d+\s*[./-]\s*\d+`)
+	reBirthday = regexp.MustCompile(`(생일|생년월일|태어난\s*날|태어났)([은는이가요]*\s*)(?:\d{1,2}|[일이삼사오육유칠팔구시십]{1,3})\s*월\s*(?:\d{1,2}|[일이삼사오육칠팔구십]{1,3})\s*일`)
+	reSix      = regexp.MustCompile(`\d{2}[\s.]?\d{2}[\s.]?\d{2}\d*`)
+	reLong     = regexp.MustCompile(`\d(?:[\d\s.-]|에)*\d`)
+	reHanDig   = regexp.MustCompile(`[공영일이삼사오육륙칠팔구]+(?:(?:\s|-|에|다시|의|하고)+[공영일이삼사오육륙칠팔구]+)*`)
+	reHanRun   = regexp.MustCompile(`[공영일이삼사오육륙칠팔구]+`)
+	reNameCue  = regexp.MustCompile(`(이름은|이름이|성함은|성함이|이름|성함)(\s*)([가-힣]{2,4}?)(이에요|예요|입니다|이고|인데|이요|요|이라고|라고|$|\s|[^가-힣])`)
+	reIntro    = regexp.MustCompile(`(저는|제가|나는|본인은)(\s+)([가-힣]{3,4}?)(입니다|이에요|예요|이라고|라고|인데)`)
+	reDigits   = regexp.MustCompile(`\d`)
+)
+
+func digitCount(s string) int { return len(reDigits.FindAllString(s, -1)) }
+
+// 이름처럼 보여도 이름이 아닌 흔한 말 (복지 낱말 등)
+var notName = map[string]bool{}
+
+func init() {
+	for _, w := range strings.Split("한부모,임산부,장애인,장애,노인,어르신,청년,차상위,수급자,수급,고령자,유공자,노숙자,이혼녀,이혼남,주부,기초수급,기초생활,기초연금,신혼부부,신혼,구직자,임차인,임대인,고시원,반지하,원룸,이번달,이번주,이사,정신과,조손,다문화,미혼모,한부모가정,장기간,부모,선생,사장,주무관,담당자,도우미,고객,오늘,지금,정말,우리,혼자,가난,연금,수당,지원,신청,문의,상담", ",") {
+		notName[w] = true
+	}
 }
 
-func scrub(t string) string {
-	for _, r := range scrubRules {
-		t = r.re.ReplaceAllString(t, r.rep)
+func looksName(n string) bool {
+	if notName[n] {
+		return false
 	}
+	r := []rune(n)
+	for _, c := range compoundSur {
+		if strings.HasPrefix(n, c) {
+			return len(r) >= 3 && len(r) <= 4
+		}
+	}
+	return len(r) >= 2 && len(r) <= 3 && strings.ContainsRune(surnames, r[0])
+}
+
+func validMD(m, d int) bool { return m >= 1 && m <= 12 && d >= 1 && d <= 31 }
+
+func scrub(t string) string {
+	t = reRRN.ReplaceAllString(t, "(주민번호 지움)")
+	t = reEmail.ReplaceAllString(t, "(이메일 지움)")
+	t = rePhone.ReplaceAllString(t, "(전화번호 지움)")
+	t = reYMD.ReplaceAllString(t, "${1}(생일 지움)")
+	t = reNumDate.ReplaceAllStringFunc(t, func(m string) string {
+		p := regexp.MustCompile(`\d+`).FindAllString(m, -1)
+		if len(p) != 3 || (len(p[0]) != 2 && len(p[0]) != 4) || len(p[1]) > 2 || len(p[2]) > 2 {
+			return m
+		}
+		mo, _ := strconv.Atoi(p[1])
+		d, _ := strconv.Atoi(p[2])
+		if !validMD(mo, d) {
+			return m
+		}
+		return p[0] + "년 (생일 지움)"
+	})
+	t = reBirthday.ReplaceAllString(t, "${1}${2}(생일 지움)")
+	// 주민번호 앞 6자리 (450312, 45 03 12): 앞뒤에 숫자·년·월·일·세·살이 붙지 않은 것만
+	var b strings.Builder
+	last := 0
+	for _, ix := range reSix.FindAllStringIndex(t, -1) {
+		m := t[ix[0]:ix[1]]
+		ds := reDigits.FindAllString(m, -1)
+		if len(ds) != 6 {
+			continue
+		}
+		if ix[0] > 0 && t[ix[0]-1] >= '0' && t[ix[0]-1] <= '9' {
+			continue
+		}
+		rest := t[ix[1]:]
+		if strings.HasPrefix(rest, "년") || strings.HasPrefix(rest, "월") || strings.HasPrefix(rest, "일") || strings.HasPrefix(rest, "세") || strings.HasPrefix(rest, "살") {
+			continue
+		}
+		mo, _ := strconv.Atoi(ds[2] + ds[3])
+		d, _ := strconv.Atoi(ds[4] + ds[5])
+		if !validMD(mo, d) {
+			continue
+		}
+		b.WriteString(t[last:ix[0]])
+		b.WriteString("(생년월일 지움)")
+		last = ix[1]
+	}
+	b.WriteString(t[last:])
+	t = b.String()
+	t = reLong.ReplaceAllStringFunc(t, func(m string) string {
+		if digitCount(m) >= 7 {
+			return "(번호 지움)"
+		}
+		return m
+	})
+	t = reHanDig.ReplaceAllStringFunc(t, func(m string) string {
+		g := reHanRun.FindAllString(m, -1)
+		n, mx := 0, 0
+		for _, x := range g {
+			l := len([]rune(x))
+			n += l
+			if l > mx {
+				mx = l
+			}
+		}
+		if (n >= 6 && mx >= 3) || n >= 8 {
+			return "(번호 지움)"
+		}
+		return m
+	})
+	t = reNameCue.ReplaceAllStringFunc(t, func(m string) string {
+		p := reNameCue.FindStringSubmatch(m)
+		if !looksName(p[3]) {
+			return m
+		}
+		return p[1] + p[2] + "(이름 지움)" + p[4]
+	})
+	t = reIntro.ReplaceAllStringFunc(t, func(m string) string {
+		p := reIntro.FindStringSubmatch(m)
+		if !looksName(p[3]) {
+			return m
+		}
+		return p[1] + p[2] + "(이름 지움)" + p[4]
+	})
 	return t
 }
 
@@ -502,7 +632,7 @@ func handleAI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 503, map[string]any{"index": []int{}, "error": "settings.ini 에 api_key 가 없어요"})
 		return
 	}
-	if why := use.take(s); why != "" {
+	if why := use.take(s.DailyLimit, s.PerMinuteLimit); why != "" {
 		log.Printf("한도 도달(%s) - AI 호출 안 함", why)
 		writeJSON(w, 429, map[string]any{"index": []int{}, "error": why})
 		return
@@ -572,14 +702,95 @@ func handlePin(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 
+// 하루 한도 바꾸기: POST /limits {"daily_limit":300, "stt_daily_limit":300}
+// 키오스크 화면(직원 설정)에서 부름. 같은 주소(localhost:포트)에서 연 화면만 허용.
+// settings.ini 의 해당 줄만 고쳐 쓰고(없으면 맨 아래에 덧붙임) 나머지는 그대로 둠.
+var reLimitLine = map[string]*regexp.Regexp{}
+
+func setIniValue(b []byte, key, val string) []byte {
+	re, ok := reLimitLine[key]
+	if !ok {
+		re = regexp.MustCompile(`(?m)^([ \t]*` + regexp.QuoteMeta(key) + `[ \t]*=)[^\r\n]*`)
+		reLimitLine[key] = re
+	}
+	if re.Match(b) {
+		return re.ReplaceAll(b, []byte("${1} "+val))
+	}
+	nl := "\n"
+	if bytes.Contains(b, []byte("\r\n")) {
+		nl = "\r\n"
+	}
+	if len(b) > 0 && !bytes.HasSuffix(b, []byte("\n")) {
+		b = append(b, []byte(nl)...)
+	}
+	return append(b, []byte(key+" = "+val+nl)...)
+}
+
+var limitMu sync.Mutex
+
+func handleLimits(w http.ResponseWriter, r *http.Request) {
+	s := getSettings()
+	o := r.Header.Get("Origin")
+	if o != "" && !strings.EqualFold(o, fmt.Sprintf("http://localhost:%d", s.Port)) && !strings.EqualFold(o, fmt.Sprintf("http://127.0.0.1:%d", s.Port)) {
+		writeJSON(w, 403, map[string]any{"ok": false, "error": "키오스크 화면에서만 바꿀 수 있어요"})
+		return
+	}
+	if r.Method != http.MethodPost {
+		writeJSON(w, 405, map[string]any{"ok": false})
+		return
+	}
+	var in struct {
+		DailyLimit    *int `json:"daily_limit"`
+		STTDailyLimit *int `json:"stt_daily_limit"`
+	}
+	if json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&in) != nil {
+		writeJSON(w, 400, map[string]any{"ok": false, "error": "값을 읽지 못했어요"})
+		return
+	}
+	ok := func(p *int) bool { return p == nil || (*p >= 0 && *p <= 100000) }
+	if !ok(in.DailyLimit) || !ok(in.STTDailyLimit) {
+		writeJSON(w, 400, map[string]any{"ok": false, "error": "0부터 100000 사이 숫자로 적어 주세요"})
+		return
+	}
+	limitMu.Lock()
+	defer limitMu.Unlock()
+	b, err := os.ReadFile(settingsPath())
+	if err != nil {
+		writeJSON(w, 500, map[string]any{"ok": false, "error": "settings.ini 를 읽지 못했어요"})
+		return
+	}
+	if in.DailyLimit != nil {
+		b = setIniValue(b, "daily_limit", strconv.Itoa(*in.DailyLimit))
+	}
+	if in.STTDailyLimit != nil {
+		b = setIniValue(b, "stt_daily_limit", strconv.Itoa(*in.STTDailyLimit))
+	}
+	if err := os.WriteFile(settingsPath(), b, 0o600); err != nil {
+		writeJSON(w, 500, map[string]any{"ok": false, "error": "settings.ini 에 저장하지 못했어요"})
+		return
+	}
+	n := getSettings()
+	log.Printf("직원 설정에서 하루 한도 바꿈: AI %d, 음성 인식 %d", n.DailyLimit, n.STTDailyLimit)
+	writeJSON(w, 200, map[string]any{"ok": true, "daily_limit": n.DailyLimit, "stt_daily_limit": n.STTDailyLimit})
+}
+
 func handleStatus(w http.ResponseWriter, r *http.Request) {
 	s := getSettings()
 	day, n := use.snapshot()
+	_, sn := sttUse.snapshot()
 	sttOK, sttMsg := sttStatus()
+	if s.STTEngine == "clova" {
+		sttOK, sttMsg = s.ClovaKey != "", "네이버 클로바 음성 인식"
+	}
 	sttLine := "❌ " + sttMsg
 	switch {
 	case s.STTEngine == "browser":
 		sttLine = "크롬(구글) 음성 인식 사용 중 · 이 컴퓨터 안 음성 인식으로 바꾸려면 settings.ini 에서 stt = local"
+	case s.STTEngine == "clova":
+		sttLine = "네이버 클로바 음성 인식 (목소리가 국내 클로바 서버를 거쳐요)"
+		if s.ClovaKey == "" {
+			sttLine += " · ❌ settings.ini 에 clova_secret 이 없어요"
+		}
 	case s.STTEngine == "off":
 		sttLine = "꺼 둠 (버튼·글자로만 답해요)"
 	case sttOK:
@@ -592,7 +803,8 @@ func handleStatus(w http.ResponseWriter, r *http.Request) {
 	if strings.Contains(r.URL.RawQuery, "json") {
 		writeJSON(w, 200, map[string]any{"ok": true, "version": version, "provider": s.Provider, "model": s.Model,
 			"day": day, "used": n, "daily_limit": s.DailyLimit, "has_key": s.APIKey != "", "settings_error": setErr,
-			"stt_ready": sttOK, "stt_model": s.STTModel, "stt_message": sttMsg})
+			"stt_ready": sttOK, "stt_model": s.STTModel, "stt_message": sttMsg,
+			"stt_engine": s.STTEngine, "stt_used": sn, "stt_daily_limit": s.STTDailyLimit})
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -607,9 +819,10 @@ func handleStatus(w http.ResponseWriter, r *http.Request) {
 <tr><td>모델</td><td>%s</td></tr>
 <tr><td>API 키</td><td>%s</td></tr>
 <tr><td>음성 인식</td><td>%s</td></tr>
+<tr><td>오늘 클로바 음성 인식</td><td><b>%d</b> / %d 번</td></tr>
 <tr><td>설정 파일</td><td>%s</td></tr>
 <tr><td>프로그램 버전</td><td>%s</td></tr></table>
-<p><a href="/">키오스크 화면 열기</a></p>`, e(day), n, s.DailyLimit, e(s.Provider), e(s.Model), e(key), e(sttLine), e(settingsPath()+" "+setErr), version)
+<p><a href="/">키오스크 화면 열기</a></p>`, e(day), n, s.DailyLimit, e(s.Provider), e(s.Model), e(key), e(sttLine), sn, s.STTDailyLimit, e(settingsPath()+" "+setErr), version)
 }
 
 func main() {
@@ -638,11 +851,13 @@ func main() {
 	_ = os.MkdirAll(filepath.Join(baseDir, "캐릭터"), 0o755)
 	s := getSettings()
 	use.load()
+	sttUse.load()
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ai", handleAI)
 	mux.HandleFunc("/status", handleStatus)
 	mux.HandleFunc("/pin", handlePin)
+	mux.HandleFunc("/limits", handleLimits)
 	mux.HandleFunc("/stt", handleSTT)
 	// 캐릭터 그림: C:\welfare-kiosk\캐릭터 폴더의 PNG 를 /캐릭터/... 로 (앱이 상대 주소로 불러 봄)
 	chars := http.StripPrefix("/캐릭터/", http.FileServer(http.Dir(filepath.Join(baseDir, "캐릭터"))))
