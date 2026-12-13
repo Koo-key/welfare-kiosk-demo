@@ -209,6 +209,12 @@ func handleSTT(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ready, msg := sttStatus()
+	if s.STTEngine == "clova" {
+		ready, msg = s.ClovaKey != "", "네이버 클로바 음성 인식"
+		if !ready {
+			msg = "settings.ini 에 clova_secret 이 없어요"
+		}
+	}
 	if r.Method == http.MethodGet {
 		writeJSON(w, 200, map[string]any{"engine": s.STTEngine, "ready": ready, "fallback": s.STTFallback && s.STTEngine == "local", "message": msg})
 		return
@@ -224,6 +230,10 @@ func handleSTT(w http.ResponseWriter, r *http.Request) {
 	audio, err := io.ReadAll(io.LimitReader(r.Body, 3<<20))
 	if err != nil || len(audio) < 1000 || !bytes.HasPrefix(audio, []byte("RIFF")) {
 		writeJSON(w, 400, map[string]any{"error": "WAV 녹음이 아니에요"})
+		return
+	}
+	if s.STTEngine == "clova" {
+		clovaSTT(w, s, audio)
 		return
 	}
 	// 한 번에 하나씩 (작은 컴퓨터라 동시에 돌리면 둘 다 느려짐)
@@ -271,5 +281,71 @@ func handleSTT(w http.ResponseWriter, r *http.Request) {
 	text := cleanSTT(out.Text)
 	// 주민이 한 말은 남기지 않음. 시간과 글자 수만.
 	log.Printf("음성 인식 (%.1f초, %d글자)", time.Since(start).Seconds(), len([]rune(text)))
+	writeJSON(w, 200, map[string]any{"text": text})
+}
+
+// 네이버 클로바 음성 인식 (stt = clova). 녹음(WAV)을 클로바로 보내 글자로 받음.
+//
+//	CLOVA Speech 단문 인식: clova_secret 만 넣으면 됨 (X-CLOVASPEECH-API-KEY)
+//	CLOVA Speech Recognition(CSR, 예전 상품): clova_key_id + clova_secret 둘 다 넣으면 그쪽으로 보냄
+//
+// 목소리와 글자는 파일로 남기지 않음. 하루 한도(stt_daily_limit)를 넘으면 보내지 않음.
+func clovaSTT(w http.ResponseWriter, s Settings, audio []byte) {
+	if why := sttUse.take(s.STTDailyLimit, s.PerMinuteLimit); why != "" {
+		log.Printf("음성 인식 한도 도달(%s) - 클로바로 보내지 않음", why)
+		writeJSON(w, 429, map[string]any{"error": why})
+		return
+	}
+	url := s.ClovaURL
+	h := map[string]string{"Content-Type": "application/octet-stream"}
+	if s.ClovaKeyID != "" {
+		if url == "" {
+			url = "https://naveropenapi.apigw.ntruss.com/recog/v1/stt?lang=Kor"
+		}
+		h["X-NCP-APIGW-API-KEY-ID"] = s.ClovaKeyID
+		h["X-NCP-APIGW-API-KEY"] = s.ClovaKey
+	} else {
+		if url == "" {
+			url = "https://clovaspeech-gw.ncloud.com/recog/v1/stt?lang=Kor"
+		}
+		h["X-CLOVASPEECH-API-KEY"] = s.ClovaKey
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(s.STTTimeout)*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(audio))
+	if err != nil {
+		writeJSON(w, 500, map[string]any{"error": "stt_failed"})
+		return
+	}
+	for k, v := range h {
+		req.Header.Set(k, v)
+	}
+	start := time.Now()
+	resp, err := client.Do(req)
+	if err != nil {
+		log.Printf("클로바 음성 인식 응답 없음 (%.1f초)", time.Since(start).Seconds())
+		writeJSON(w, 504, map[string]any{"error": "stt_failed"})
+		return
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	var out struct {
+		Text string `json:"text"`
+	}
+	if resp.StatusCode != 200 || json.Unmarshal(b, &out) != nil {
+		hint := ""
+		switch resp.StatusCode {
+		case 401, 403:
+			hint = " (clova_secret 키를 확인하세요)"
+		case 429:
+			hint = " (클로바 쪽 사용 한도)"
+		}
+		// 응답 내용에는 주민이 한 말이 들어 있을 수 있어 남기지 않음. 번호만.
+		log.Printf("클로바 음성 인식 실패 (응답 %d)%s", resp.StatusCode, hint)
+		writeJSON(w, 502, map[string]any{"error": "stt_failed"})
+		return
+	}
+	text := cleanSTT(out.Text)
+	log.Printf("클로바 음성 인식 (%.1f초, %d글자)", time.Since(start).Seconds(), len([]rune(text)))
 	writeJSON(w, 200, map[string]any{"text": text})
 }
