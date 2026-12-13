@@ -310,6 +310,14 @@ func clovaSTT(w http.ResponseWriter, s Settings, audio []byte) {
 		}
 		h["X-CLOVASPEECH-API-KEY"] = s.ClovaKey
 	}
+	// 콘솔에서 복사한 주소에 언어가 없으면 한국어를 붙임
+	if !strings.Contains(url, "lang=") {
+		if strings.Contains(url, "?") {
+			url += "&lang=Kor"
+		} else {
+			url += "?lang=Kor"
+		}
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(s.STTTimeout)*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(audio))
