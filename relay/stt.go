@@ -21,6 +21,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"sync"
@@ -216,6 +217,14 @@ func handleSTT(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if r.Method == http.MethodGet {
+		// 화면에서 마이크를 못 켰을 때 이유만 남김 (예: NotFoundError = 마이크 없음, NotReadableError = 다른 프로그램이 사용 중)
+		if e := r.URL.Query().Get("mic_error"); e != "" {
+			e = regexp.MustCompile(`[^A-Za-z_]`).ReplaceAllString(e, "")
+			if len(e) > 40 {
+				e = e[:40]
+			}
+			log.Printf("화면에서 마이크를 켜지 못함: %s", e)
+		}
 		writeJSON(w, 200, map[string]any{"engine": s.STTEngine, "ready": ready, "fallback": s.STTFallback && s.STTEngine == "local", "message": msg})
 		return
 	}
