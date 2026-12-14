@@ -119,25 +119,89 @@ func probeSerial(p PrinterCfg) portInfo {
 	return portInfo{Opened: true, CTS: cts, DSR: dsr}
 }
 
-// 레지스트리 HARDWARE\DEVICEMAP\SERIALCOMM 의 COM 포트들
-func listSerialPorts() []string {
+// 레지스트리 HARDWARE\DEVICEMAP\SERIALCOMM 의 COM 포트들 (값 이름 = 장치 이름, 값 = COM5)
+func listSerialDevices() []serialDev {
 	k, err := registry.OpenKey(registry.LOCAL_MACHINE, `HARDWARE\DEVICEMAP\SERIALCOMM`, registry.QUERY_VALUE)
 	if err != nil {
 		return nil
 	}
 	defer k.Close()
 	names, _ := k.ReadValueNames(0)
-	var out []string
+	var out []serialDev
 	for _, n := range names {
 		if v, _, err := k.GetStringValue(n); err == nil && strings.HasPrefix(strings.ToUpper(v), "COM") {
-			out = append(out, strings.ToUpper(v))
+			out = append(out, serialDev{Port: strings.ToUpper(strings.TrimSpace(v)), Dev: n})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool {
-		if len(out[i]) != len(out[j]) {
-			return len(out[i]) < len(out[j])
+		a, b := out[i].Port, out[j].Port
+		if len(a) != len(b) {
+			return len(a) < len(b)
 		}
-		return out[i] < out[j]
+		return a < b
 	})
 	return out
 }
+
+func listSerialPorts() []string {
+	var out []string
+	for _, d := range listSerialDevices() {
+		out = append(out, d.Port)
+	}
+	return out
+}
+
+// 자동 찾기용: 흐름 제어 없이 열어 상태 요청을 주고받음
+type winConn struct{ h windows.Handle }
+
+func openRaw(port string) (serialConn, error) {
+	h, err := openSerial(PrinterCfg{Port: port, Baud: 19200, Flow: "none"})
+	if err != nil {
+		return nil, err
+	}
+	return &winConn{h}, nil
+}
+
+func (c *winConn) SetBaud(baud int) error {
+	var d windows.DCB
+	d.DCBlength = uint32(unsafe.Sizeof(d))
+	if err := windows.GetCommState(c.h, &d); err != nil {
+		return err
+	}
+	d.BaudRate = uint32(baud)
+	d.ByteSize, d.Parity, d.StopBits = 8, 0, 0
+	d.Flags = 1 | 1<<4 | 1<<12 // binary, DTR 켜기, RTS 켜기, 흐름 제어 없음
+	if err := windows.SetCommState(c.h, &d); err != nil {
+		return err
+	}
+	time.Sleep(30 * time.Millisecond)
+	return nil
+}
+
+func (c *winConn) Query(cmd []byte, wait time.Duration) []byte {
+	windows.PurgeComm(c.h, windows.PURGE_TXCLEAR|windows.PURGE_RXCLEAR)
+	ms := uint32(wait / time.Millisecond)
+	// 한 바이트라도 오면 바로 돌아오고, 안 오면 wait 뒤에 돌아옴. 쓰기는 0.5초 넘게 막히지 않게
+	to := windows.CommTimeouts{ReadIntervalTimeout: 0xFFFFFFFF, ReadTotalTimeoutMultiplier: 0xFFFFFFFF, ReadTotalTimeoutConstant: ms,
+		WriteTotalTimeoutConstant: 500}
+	windows.SetCommTimeouts(c.h, &to)
+	var n uint32
+	if windows.WriteFile(c.h, cmd, &n, nil) != nil || int(n) != len(cmd) {
+		return nil
+	}
+	buf := make([]byte, 16)
+	if windows.ReadFile(c.h, buf, &n, nil) != nil {
+		return nil
+	}
+	got := append([]byte(nil), buf[:n]...)
+	// 뒤따라오는 바이트가 있으면 조금 더 받음
+	to.ReadTotalTimeoutConstant = 30
+	windows.SetCommTimeouts(c.h, &to)
+	if n > 0 && windows.ReadFile(c.h, buf, &n, nil) == nil {
+		got = append(got, buf[:n]...)
+	}
+	return got
+}
+
+func (c *winConn) Signals() (bool, bool) { return modem(c.h) }
+func (c *winConn) Close()                { windows.CloseHandle(c.h) }

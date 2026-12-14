@@ -14,10 +14,22 @@ button.main{background:#0f766e;color:#fff}
 #msg{min-height:1.6em;font-weight:700;white-space:pre-line}
 .ok{color:#047857}.bad{color:#b91c1c}
 .small{font-size:16px;color:#555}
+#scanbox{border:2px solid #0f766e;border-radius:14px;padding:14px 18px;margin:0 0 18px;background:#f0fdfa}
+#scanbox h2{font-size:22px;margin:0 0 6px}
+#ask{display:none;border:2px solid #b45309;border-radius:14px;padding:14px 18px;margin:12px 0;background:#fffbeb}
+#ask .btns{margin:12px 0 0}
+#plist{font-size:16px;color:#444;margin:8px 0 0;white-space:pre-line}
 canvas{border:1px solid #ccc;max-width:100%;margin-top:10px}
 </style></head><body>
 <h1>영수증 프린터 시험 출력</h1>
-<p class="lead"><b>① 글자만 시험</b>(아주 짧게 두 줄)부터 눌러 보세요. 잘 나오면 <b>② 그림 시험</b>, 그것도 잘 나오면 <b>이 값으로 저장</b>을 누르면 끝이에요.<br>이상하게 계속 나오면 바로 프린터 전원을 꺼 주세요.</p>
+<p class="lead">처음이면 <b>🔍 자동 찾기</b>부터. 그다음 <b>① 글자만 시험</b>(아주 짧게 두 줄)부터 눌러 보세요. 잘 나오면 <b>② 그림 시험</b>, 그것도 잘 나오면 <b>이 값으로 저장</b>을 누르면 끝이에요.<br>이상하게 계속 나오면 바로 프린터 전원을 꺼 주세요.</p>
+<div id="scanbox"><h2>처음 설치했다면: 자동 찾기</h2>
+<div class="small">이 컴퓨터의 COM 포트를 하나씩 살펴서 프린터가 꽂힌 포트와 속도를 찾아 저장해요. 종이는 나오지 않아요(1분쯤 걸릴 수 있어요).</div>
+<div class="btns" style="margin:12px 0 0"><button class="main" id="scan" type="button">🔍 프린터 자동 찾기</button></div>
+<div id="plist"></div>
+<div id="ask"><div id="askq"></div>
+<div class="btns"><button class="main" id="askyes" type="button">✓ 또렷하게 나왔어요</button><button id="askno" type="button">안 나왔어요 / 깨졌어요 → 다음</button><button id="askstop" type="button">그만</button></div></div>
+</div>
 <table>
 <tr><td>출력 방법</td><td><select id="mode"><option value="serial">프린터로 바로 (시리얼)</option><option value="browser">윈도우 인쇄 창 (드라이버)</option></select></td></tr>
 <tr><td>포트</td><td><select id="port"></select> <span id="sig" class="small"></span></td></tr>
@@ -50,7 +62,7 @@ async function ports(){
  const v=val();const q=new URLSearchParams({port:v.port||CFG.port,baud:v.baud,flow:v.flow});
  try{const r=await (await fetch('/printer/ports?'+q)).json();
   const list=[...new Set([...(r.ports||[]),CFG.port,v.port].filter(Boolean))];
-  const cur=v.port||CFG.port;$('#port').innerHTML=list.map(p=>`<option>${p}</option>`).join('');$('#port').value=cur;
+  const cur=v.port||CFG.port;$('#port').innerHTML=list.map(p=>`<option value="${p}">${p==='AUTO'?'자동 (켤 때 찾기)':p}</option>`).join('');$('#port').value=cur;
   const i=r.info||{};$('#sig').textContent=i.opened?`열림 ✓ · CTS ${i.cts?'켜짐':'꺼짐'} · DSR ${i.dsr?'켜짐':'꺼짐'}`:('✗ '+(i.error||''));
  }catch(e){$('#sig').textContent='중계 프로그램에 연결하지 못했어요'}
 }
@@ -102,6 +114,54 @@ $('#save').onclick=async()=>{
  try{const r=await (await fetch('/printer/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json();
   r.ok?msg('저장했어요 ✓ 이제 키오스크 안내지가 이 값으로 나와요.',true):msg('저장 실패: '+(r.error||''),false)}catch(e){msg('저장 실패',false)}
 };
+/* ---- 자동 찾기 ---- */
+const FLOWNAME={rtscts:'RTS/CTS',none:'없음',xonxoff:'XON/XOFF',dsrdtr:'DSR/DTR'};
+function setVals(port,baud,flow){
+ if(![...$('#port').options].some(o=>o.value===port))$('#port').insertAdjacentHTML('beforeend',`<option value="${port}">${port}</option>`);
+ $('#mode').value='serial';$('#port').value=port;$('#baud').value=String(baud);$('#flow').value=flow;
+}
+let cand=[],ci=0;
+function busy(b){['scan','test1','test','save'].forEach(k=>$('#'+k).disabled=b)}
+$('#scan').onclick=async()=>{
+ $('#ask').style.display='none';$('#plist').textContent='';busy(true);
+ msg('프린터를 찾는 중이에요… 포트마다 몇 초씩 걸려요. 창을 닫지 말고 기다려 주세요.');
+ let r;try{r=await (await fetch('/printer/scan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({save:true,baud:+$('#baud').value})})).json()}
+ catch(e){busy(false);msg('중계 프로그램에 연결하지 못했어요',false);return}
+ busy(false);
+ if(!r.ok){msg(r.error||'찾지 못했어요',false);return}
+ const ps=r.ports||[];
+ $('#plist').textContent=ps.length?'살펴본 포트: '+ps.map(p=>`${p.port}(${p.kind}${p.opened?'':' · '+(p.skipped?'건너뜀':'못 엶')})`).join(', '):'';
+ if(r.found){const f=r.found;setVals(f.port,f.baud,f.flow);ports();
+  msg(`찾았어요 ✓ ${f.port} · ${f.baud}bps · 흐름 제어 ${FLOWNAME[f.flow]||f.flow}\n설정에 저장했어요. 이제 ① 글자만 시험 → ② 그림 시험으로 확인해 보세요.`+
+   (f.no_paper?'\n⚠ 프린터가 용지가 없다고 알려 왔어요. 용지를 넣어 주세요.':'')+(f.offline?'\n⚠ 프린터가 지금 쉬는 상태예요(덮개 열림·오류). 덮개·전원을 확인해 주세요.':''),true);return}
+ // 상태 요청에 답이 없는 프린터: 열리는 포트마다 짧은 글자를 하나씩 보내 직원이 고름
+ const open=ps.filter(p=>p.opened).sort((a,b)=>(b.cts||b.dsr)-(a.cts||a.dsr));
+ if(!open.length){msg('열 수 있는 COM 포트가 없어요.\n· 프린터 전원과 케이블(시리얼/USB)을 확인해 주세요.\n· USB 프린터인데 COM 포트가 안 보이면, 제조사 드라이버를 설치하고 \'출력 방법\'을 \'윈도우 인쇄 창\'으로 바꿔 쓰세요.',false);return}
+ const first=+$('#baud').value,bs=[first,...[19200,9600,38400,115200,57600].filter(b=>b!==first)];
+ cand=[];for(const p of open){if(p.kind==='USB'){cand.push({port:p.port,baud:first})}else for(const b of bs)cand.push({port:p.port,baud:b})}
+ ci=0;msg('프린터가 자동으로 대답하지 않았어요. 이번엔 포트·속도마다 짧은 글자 한 줄을 보내 볼게요.\n종이에 또렷한 줄이 나오면 \'나왔어요\'를 눌러 주세요. (틀린 속도에서는 이상한 글자가 조금 나올 수 있어요)');
+ tryCand();
+};
+async function tryCand(){
+ if(ci>=cand.length){$('#ask').style.display='none';msg('모든 포트·속도를 시험했지만 찾지 못했어요.\n프린터 전원·용지·케이블을 확인하고, 프린터 셀프테스트(피드 버튼 누른 채 전원 켜기)로 나온 속도를 아래에서 직접 골라 시험해 주세요.',false);return}
+ const c=cand[ci];$('#ask').style.display='block';$('#askq').textContent=`${ci+1}/${cand.length} · ${c.port} · ${c.baud}bps 로 보내는 중…`;
+ ['askyes','askno'].forEach(k=>$('#'+k).disabled=true);
+ let r;try{r=await (await fetch('/print',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({textOnly:true,text:`AUTO TEST ${c.port} ${c.baud} OK\n이 줄이 보이면 '나왔어요'`,try:{port:c.port,baud:c.baud,flow:'none',quality:'auto',image:$('#image').value,cut:$('#cut').value}})})).json()}catch(e){r={ok:false,error:'중계 프로그램에 연결하지 못했어요'}}
+ if(!r.ok){ci++;return tryCand()}
+ $('#askq').innerHTML=`<b>${ci+1}/${cand.length} · ${c.port} · ${c.baud}bps</b> 로 보냈어요.<br>종이에 <b>AUTO TEST ${c.port} ${c.baud} OK</b> 줄이 또렷하게 나왔나요?`;
+ ['askyes','askno'].forEach(k=>$('#'+k).disabled=false);
+}
+$('#askno').onclick=()=>{ci++;tryCand()};
+$('#askstop').onclick=()=>{$('#ask').style.display='none';cand=[];msg('자동 찾기를 멈췄어요.')};
+$('#askyes').onclick=async()=>{
+ const c=cand[ci];$('#ask').style.display='none';let flow='none';
+ try{const r=await (await fetch('/printer/ports?'+new URLSearchParams({port:c.port,baud:c.baud,flow:'none'}))).json();if(r.info&&r.info.cts)flow='rtscts'}catch(e){}
+ setVals(c.port,c.baud,flow);
+ try{const r=await (await fetch('/printer/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({printer:'serial',printer_port:c.port,printer_baud:String(c.baud),printer_flow:flow})})).json();
+  r.ok?msg(`찾았어요 ✓ ${c.port} · ${c.baud}bps · 흐름 제어 ${FLOWNAME[flow]}\n설정에 저장했어요. 이제 ② 그림 시험으로 약도까지 잘 나오는지 확인해 보세요.`,true):msg('저장 실패: '+(r.error||''),false)}catch(e){msg('저장 실패',false)}
+ ports();
+};
+if(CFG.port==='AUTO')msg('포트가 \'자동\'으로 되어 있어요. 위의 \'프린터 자동 찾기\'를 눌러 주세요.');
 ports();
 </script>
 </body></html>

@@ -37,7 +37,7 @@ import (
 //go:embed settings.example.ini
 var exampleSettings []byte
 
-const version = "1.3.0"
+const version = "1.4.0"
 
 var baseDir string
 
@@ -868,6 +868,7 @@ func main() {
 	mux.HandleFunc("/printer", handlePrinterPage) // 프린터 시험 출력 화면
 	mux.HandleFunc("/printer/save", handlePrinterSave)
 	mux.HandleFunc("/printer/ports", handlePrinterPorts)
+	mux.HandleFunc("/printer/scan", handlePrinterScan) // 프린터 자동 찾기
 	// 캐릭터 그림: C:\welfare-kiosk\캐릭터 폴더의 PNG 를 /캐릭터/... 로 (앱이 상대 주소로 불러 봄)
 	chars := http.StripPrefix("/캐릭터/", http.FileServer(http.Dir(filepath.Join(baseDir, "캐릭터"))))
 	mux.HandleFunc("/캐릭터/", func(w http.ResponseWriter, r *http.Request) {
@@ -902,6 +903,7 @@ func main() {
 	})
 	srv := &http.Server{Handler: guard, ReadHeaderTimeout: 10 * time.Second}
 	go sttSupervise()
+	go printerAutoStart()
 	err = srv.Serve(ln)
 	sttStop()
 	log.Fatal(err)
