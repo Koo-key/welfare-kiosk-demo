@@ -10,6 +10,7 @@
 //   - GET  /printer        : 직원용 프린터 시험 화면 (설정 몇 개 바꿔 시험 한 장, 저장)
 //   - POST /printer/save   : 시험 화면에서 고른 값을 settings.ini 에 저장
 //   - GET  /printer/ports  : COM 포트 목록과 고른 포트의 신호(CTS/DSR) 상태
+//   - POST /printer/scan   : 프린터 자동 찾기 (printer_scan.go)
 package main
 
 import (
@@ -80,7 +81,9 @@ func parsePrinterKey(p *PrinterCfg, k, v string) {
 			p.Mode = "browser"
 		}
 	case "printer_port":
-		if rePort.MatchString(strings.TrimSpace(v)) {
+		if lv == "auto" || lv == "자동" {
+			p.Port = "AUTO"
+		} else if rePort.MatchString(strings.TrimSpace(v)) {
 			p.Port = strings.ToUpper(strings.TrimSpace(v))
 			if strings.HasPrefix(v, "/dev/") {
 				p.Port = strings.TrimSpace(v)
@@ -327,6 +330,14 @@ var errNotReady = errors.New("not ready")
 func sendJob(p PrinterCfg, job []byte) (int, error) {
 	printMu.Lock()
 	defer printMu.Unlock()
+	if p.Port == "AUTO" {
+		// printer_port = auto 인데 아직 못 찾았으면 여기서 한 번 찾아 봄
+		f, _ := scanLocked(p)
+		if f == nil {
+			return 0, errors.New("프린터를 자동으로 찾지 못했어요. 바탕화면 '프린터 시험'에서 '자동 찾기'를 눌러 주세요")
+		}
+		p.Port, p.Baud, p.Flow = f.Port, f.Baud, f.Flow
+	}
 	return sendSerial(p, job)
 }
 
@@ -456,7 +467,9 @@ func handlePrinterPorts(w http.ResponseWriter, r *http.Request) {
 	parsePrinterKey(&p, "printer_baud", r.URL.Query().Get("baud"))
 	parsePrinterKey(&p, "printer_flow", r.URL.Query().Get("flow"))
 	var info portInfo
-	if printMu.TryLock() {
+	if p.Port == "AUTO" {
+		info.Error = "자동(아직 찾기 전)"
+	} else if printMu.TryLock() {
 		info = probeSerial(p)
 		printMu.Unlock()
 	} else {
@@ -476,34 +489,40 @@ func handlePrinterSave(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]any{"ok": false, "error": "값을 읽지 못했어요"})
 		return
 	}
+	if code, err := savePrinterValues(in); err != nil {
+		writeJSON(w, code, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	n := getSettings().Printer
+	log.Printf("프린터 설정 저장: %s %s %d %s %s %s", n.Mode, n.Port, n.Baud, n.Flow, n.Quality, n.Image)
+	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+// 프린터 값 몇 개를 settings.ini 에 저장 (맞는 값만, 다른 줄은 그대로)
+func savePrinterValues(in map[string]string) (int, error) {
 	keys := []string{"printer", "printer_port", "printer_baud", "printer_flow", "printer_quality", "printer_image", "printer_cut"}
 	limitMu.Lock()
 	defer limitMu.Unlock()
 	b, err := readSettingsFile()
 	if err != nil {
-		writeJSON(w, 500, map[string]any{"ok": false, "error": "settings.ini 를 읽지 못했어요"})
-		return
+		return 500, errors.New("settings.ini 를 읽지 못했어요")
 	}
 	for _, k := range keys {
 		v, ok := in[k]
 		if !ok {
 			continue
 		}
-		var t PrinterCfg // 맞는 값만 저장
+		var t PrinterCfg
 		parsePrinterKey(&t, k, v)
 		if t == (PrinterCfg{}) {
-			writeJSON(w, 400, map[string]any{"ok": false, "error": k + " 값이 이상해요: " + v})
-			return
+			return 400, errors.New(k + " 값이 이상해요: " + v)
 		}
 		b = setIniValue(b, k, strings.TrimSpace(v))
 	}
 	if err := writeSettingsFile(b); err != nil {
-		writeJSON(w, 500, map[string]any{"ok": false, "error": "settings.ini 에 저장하지 못했어요"})
-		return
+		return 500, errors.New("settings.ini 에 저장하지 못했어요")
 	}
-	n := getSettings().Printer
-	log.Printf("프린터 설정 저장: %s %s %d %s %s %s", n.Mode, n.Port, n.Baud, n.Flow, n.Quality, n.Image)
-	writeJSON(w, 200, map[string]any{"ok": true})
+	return 200, nil
 }
 
 //go:embed printer_test.html
