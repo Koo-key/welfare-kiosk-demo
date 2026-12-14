@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>영수증 프린터 시험</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{font:20px/1.6 'Malgun Gothic','Noto Sans KR',sans-serif;max-width:760px;margin:24px auto;padding:0 18px;color:#111}
+h1{font-size:30px;margin:0 0 6px}
+.lead{color:#444;margin:0 0 18px}
+table{border-collapse:collapse;width:100%}td{padding:8px 10px;border-bottom:1px solid #ddd;vertical-align:middle}
+td:first-child{width:34%;color:#333}
+select,input{font:inherit;padding:6px 10px;min-width:220px}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin:22px 0}
+button,a.b{font:inherit;font-weight:700;padding:16px 22px;border-radius:12px;border:2px solid #0f766e;background:#fff;color:#0f766e;cursor:pointer;text-decoration:none}
+button.main{background:#0f766e;color:#fff}
+#msg{min-height:1.6em;font-weight:700;white-space:pre-line}
+.ok{color:#047857}.bad{color:#b91c1c}
+.small{font-size:16px;color:#555}
+canvas{border:1px solid #ccc;max-width:100%;margin-top:10px}
+</style></head><body>
+<h1>영수증 프린터 시험 출력</h1>
+<p class="lead">값을 바꾸고 <b>시험 한 장 출력</b>을 눌러 보세요. 잘 나오면 <b>이 값으로 저장</b>을 누르면 끝이에요.</p>
+<table>
+<tr><td>출력 방법</td><td><select id="mode"><option value="serial">프린터로 바로 (시리얼)</option><option value="browser">윈도우 인쇄 창 (드라이버)</option></select></td></tr>
+<tr><td>포트</td><td><select id="port"></select> <span id="sig" class="small"></span></td></tr>
+<tr><td>속도 (bps)</td><td><select id="baud"></select></td></tr>
+<tr><td>흐름 제어</td><td><select id="flow"><option value="rtscts">RTS/CTS (프린터 메뉴와 같게)</option><option value="none">없음</option><option value="xonxoff">XON/XOFF</option><option value="dsrdtr">DSR/DTR</option></select></td></tr>
+<tr><td>그림 품질</td><td><select id="quality"><option value="auto">자동 (속도 보고 정함)</option><option value="fine">선명 (느림)</option><option value="fast">빠름 (조금 거칠게)</option></select></td></tr>
+<tr><td>그림 보내는 방식</td><td><select id="image"><option value="gsv0">방식 1 (GS v 0, 보통)</option><option value="escstar">방식 2 (ESC *, 방식 1이 안 될 때)</option></select></td></tr>
+<tr><td>자르기</td><td><select id="cut"><option value="full">완전히 자르기</option><option value="partial">조금 남기고 자르기</option><option value="none">자르지 않기</option></select></td></tr>
+</table>
+<div class="btns">
+<button class="main" id="test" type="button">시험 한 장 출력</button>
+<button id="save" type="button">이 값으로 저장</button>
+<a class="b" href="/">키오스크 화면으로</a>
+</div>
+<div id="msg"></div>
+<p class="small">· 글자가 한자처럼 깨지거나 종이가 끝없이 나오면: 속도가 프린터 메뉴와 같은지 보고, 흐름 제어를 바꿔 보세요.<br>
+· 맨 위 영어 한 줄만 나오고 그림이 안 나오면: 그림 보내는 방식을 '방식 2'로 바꿔 보세요.<br>
+· 아무것도 안 나오면: 포트를 바꿔 보세요(COM3·COM4·COM5). 윈도우 프린터 인쇄 대기열에 쌓인 문서가 있으면 지워 주세요.<br>
+· 프린터 메뉴에서 속도를 115200 으로 올릴 수 있으면, 여기 속도도 115200 으로 맞추면 훨씬 빨리 나와요.</p>
+<canvas id="cv"></canvas>
+<script>
+const CFG=/*CFG*/{};
+const $=s=>document.querySelector(s);
+for(const b of CFG.bauds)$('#baud').insertAdjacentHTML('beforeend',`<option>${b}</option>`);
+['mode','baud','flow','quality','image','cut'].forEach(k=>$('#'+k).value=String(CFG[k]));
+function val(){return{port:$('#port').value,baud:+$('#baud').value,flow:$('#flow').value,quality:$('#quality').value,image:$('#image').value,cut:$('#cut').value}}
+function msg(t,ok){$('#msg').textContent=t;$('#msg').className=ok?'ok':ok===false?'bad':''}
+async function ports(){
+ const v=val();const q=new URLSearchParams({port:v.port||CFG.port,baud:v.baud,flow:v.flow});
+ try{const r=await (await fetch('/printer/ports?'+q)).json();
+  const list=[...new Set([...(r.ports||[]),CFG.port,v.port].filter(Boolean))];
+  const cur=v.port||CFG.port;$('#port').innerHTML=list.map(p=>`<option>${p}</option>`).join('');$('#port').value=cur;
+  const i=r.info||{};$('#sig').textContent=i.opened?`열림 ✓ · CTS ${i.cts?'켜짐':'꺼짐'} · DSR ${i.dsr?'켜짐':'꺼짐'}`:('✗ '+(i.error||''));
+ }catch(e){$('#sig').textContent='중계 프로그램에 연결하지 못했어요'}
+}
+$('#port').onchange=ports;$('#flow').onchange=ports;
+/* 시험 그림: 한글·굵은 숫자·회색 띠 */
+function draw(w){
+ const c=$('#cv'),g=c.getContext('2d'),s=w/576,v=val(),H=Math.round(560*s);
+ c.width=w;c.height=H;g.fillStyle='#fff';g.fillRect(0,0,w,H);g.fillStyle='#000';g.textBaseline='top';
+ const F=(px,b)=>g.font=`${b?'700 ':''}${Math.round(px*s)}px 'Malgun Gothic','Noto Sans KR',sans-serif`;
+ F(44,1);g.fillText('프린터 시험 출력',20*s,16*s);
+ F(26);g.fillText('한글이 또렷하게 보이면 성공이에요',20*s,80*s);
+ F(24);g.fillText(`${v.port} · ${v.baud}bps · 흐름 ${v.flow} · ${v.image==='gsv0'?'방식1':'방식2'}`,20*s,124*s);
+ g.fillText(new Date().toLocaleString('ko-KR'),20*s,160*s);
+ g.lineWidth=Math.max(2,4*s);g.strokeRect(20*s,210*s,536*s,170*s);
+ F(130,1);g.fillText('12번',40*s,226*s);F(30,1);g.fillText('창구로 가세요',330*s,300*s);
+ for(let i=0;i<8;i++){const v=i?196+i*6:0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect((20+i*67)*s,410*s,67*s,50*s)}
+ g.fillStyle='#000';F(22);g.fillText('▲ 검정 1칸 뒤 회색 7칸이 점점 옅어지면 정상',20*s,476*s);
+ g.fillText('──────────── 끝 ────────────',20*s,520*s);
+ return c;
+}
+/* 캔버스 → 1비트(검정=1). 회색은 4×4 점무늬로 */
+const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+function pack(c){
+ const w=c.width,h=c.height,d=c.getContext('2d').getImageData(0,0,w,h).data,rb=w>>3,out=new Uint8Array(rb*h);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4,L=(d[i]*299+d[i+1]*587+d[i+2]*114)/1000*(d[i+3]/255)+255*(1-d[i+3]/255);
+  const t=L<170?1:L>236?0:L<200?0:((BAYER[(y&3)*4+(x&3)]+.5)/16<(236-L)/110?1:0);if(t)out[y*rb+(x>>3)]|=0x80>>(x&7)}
+ let s='';for(let i=0;i<out.length;i+=8192)s+=String.fromCharCode.apply(null,out.subarray(i,i+8192));
+ return btoa(s);
+}
+$('#test').onclick=async()=>{
+ const v=val();if($('#mode').value!=='serial'){msg('윈도우 인쇄 창으로 시험해요.');setTimeout(()=>print(),200);return}
+ const sc=v.quality==='fine'?1:v.quality==='fast'?2:(v.baud>=57600?1:2),w=Math.floor(CFG.dots/sc/8)*8,c=draw(w);
+ msg('보내는 중… (속도가 느리면 10~30초 걸려요)');$('#test').disabled=true;
+ try{const r=await (await fetch('/print',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({w,h:c.height,scale:sc,bits:pack(c),text:`TEST ${v.port} ${v.baud} ${v.flow} ${v.image}`,try:v})})).json();
+  r.ok?msg(`보냈어요 ✓ (${r.seconds.toFixed(1)}초)\n잘 나왔으면 '이 값으로 저장'을 눌러 주세요.`,true):msg('출력 실패: '+(r.error||'')+(r.sent?`\n(${r.sent}바이트는 보냈어요)`:''),false);
+ }catch(e){msg('중계 프로그램에 연결하지 못했어요',false)}
+ $('#test').disabled=false;ports();
+};
+$('#save').onclick=async()=>{
+ const v=val();const body={printer:$('#mode').value,printer_port:v.port,printer_baud:String(v.baud),printer_flow:v.flow,printer_quality:v.quality,printer_image:v.image,printer_cut:v.cut};
+ try{const r=await (await fetch('/printer/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json();
+  r.ok?msg('저장했어요 ✓ 이제 키오스크 안내지가 이 값으로 나와요.',true):msg('저장 실패: '+(r.error||''),false)}catch(e){msg('저장 실패',false)}
+};
+ports();
+</script>
+</body></html>

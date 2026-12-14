@@ -6,6 +6,7 @@
 //   - POST /ai      : 앱이 보내는 {"prompt": "..."} 를 AI 회사에 전달하고 {"index":[...]} 로 돌려줍니다.
 //   - GET  /status  : 오늘 사용 횟수, 한도, 모델 등 상태 확인(키는 보이지 않음).
 //   - GET/POST /stt : 이 컴퓨터 안 음성 인식(위스퍼). stt.go 참고.
+//   - GET/POST /print, GET /printer : 영수증 프린터로 바로 출력(시리얼). printer.go 참고.
 //
 // AI 회사를 바꾸려면 settings.ini 의 provider / model / api_key 만 고치면 됩니다.
 // 새 회사를 추가하려면 아래 callProvider 에 경우 하나를 더하면 됩니다.
@@ -36,7 +37,7 @@ import (
 //go:embed settings.example.ini
 var exampleSettings []byte
 
-const version = "1.2.0"
+const version = "1.3.0"
 
 var baseDir string
 
@@ -67,6 +68,8 @@ type Settings struct {
 	ClovaKey      string
 	ClovaKeyID    string
 	ClovaURL      string
+	// 영수증 프린터 직접 출력 (printer.go)
+	Printer PrinterCfg
 }
 
 var (
@@ -81,7 +84,7 @@ func settingsPath() string { return filepath.Join(baseDir, "settings.ini") }
 func parseSettings(b []byte) Settings {
 	s := Settings{Provider: "gemini", Model: "gemini-3.1-flash-lite", DailyLimit: 300, PerMinuteLimit: 20,
 		Timeout: 10 * time.Second, Port: 8787, ReasoningEffort: "",
-		STTEngine: "browser", STTOn: false, STTModel: "ggml-small-q8_0.bin", STTThreads: 4, STTTimeout: 20, STTPort: 8788, STTDailyLimit: 300}
+		STTEngine: "browser", STTOn: false, STTModel: "ggml-small-q8_0.bin", STTThreads: 4, STTTimeout: 20, STTPort: 8788, STTDailyLimit: 300, Printer: defaultPrinter()}
 	b = bytes.TrimPrefix(b, []byte{0xEF, 0xBB, 0xBF}) // 메모장 BOM
 	sc := bufio.NewScanner(bytes.NewReader(b))
 	for sc.Scan() {
@@ -172,6 +175,8 @@ func parseSettings(b []byte) Settings {
 					s.AllowedOrigins = append(s.AllowedOrigins, strings.TrimRight(o, "/"))
 				}
 			}
+		default:
+			parsePrinterKey(&s.Printer, k, v)
 		}
 	}
 	return s
@@ -859,6 +864,10 @@ func main() {
 	mux.HandleFunc("/pin", handlePin)
 	mux.HandleFunc("/limits", handleLimits)
 	mux.HandleFunc("/stt", handleSTT)
+	mux.HandleFunc("/print", handlePrint)         // 안내지 그림을 영수증 프린터로
+	mux.HandleFunc("/printer", handlePrinterPage) // 프린터 시험 출력 화면
+	mux.HandleFunc("/printer/save", handlePrinterSave)
+	mux.HandleFunc("/printer/ports", handlePrinterPorts)
 	// 캐릭터 그림: C:\welfare-kiosk\캐릭터 폴더의 PNG 를 /캐릭터/... 로 (앱이 상대 주소로 불러 봄)
 	chars := http.StripPrefix("/캐릭터/", http.FileServer(http.Dir(filepath.Join(baseDir, "캐릭터"))))
 	mux.HandleFunc("/캐릭터/", func(w http.ResponseWriter, r *http.Request) {
