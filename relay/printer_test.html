@@ -17,24 +17,25 @@ button.main{background:#0f766e;color:#fff}
 canvas{border:1px solid #ccc;max-width:100%;margin-top:10px}
 </style></head><body>
 <h1>영수증 프린터 시험 출력</h1>
-<p class="lead">값을 바꾸고 <b>시험 한 장 출력</b>을 눌러 보세요. 잘 나오면 <b>이 값으로 저장</b>을 누르면 끝이에요.</p>
+<p class="lead"><b>① 글자만 시험</b>(아주 짧게 두 줄)부터 눌러 보세요. 잘 나오면 <b>② 그림 시험</b>, 그것도 잘 나오면 <b>이 값으로 저장</b>을 누르면 끝이에요.<br>이상하게 계속 나오면 바로 프린터 전원을 꺼 주세요.</p>
 <table>
 <tr><td>출력 방법</td><td><select id="mode"><option value="serial">프린터로 바로 (시리얼)</option><option value="browser">윈도우 인쇄 창 (드라이버)</option></select></td></tr>
 <tr><td>포트</td><td><select id="port"></select> <span id="sig" class="small"></span></td></tr>
 <tr><td>속도 (bps)</td><td><select id="baud"></select></td></tr>
 <tr><td>흐름 제어</td><td><select id="flow"><option value="rtscts">RTS/CTS (프린터 메뉴와 같게)</option><option value="none">없음</option><option value="xonxoff">XON/XOFF</option><option value="dsrdtr">DSR/DTR</option></select></td></tr>
 <tr><td>그림 품질</td><td><select id="quality"><option value="auto">자동 (속도 보고 정함)</option><option value="fine">선명 (느림)</option><option value="fast">빠름 (조금 거칠게)</option></select></td></tr>
-<tr><td>그림 보내는 방식</td><td><select id="image"><option value="gsv0">방식 1 (GS v 0, 보통)</option><option value="escstar">방식 2 (ESC *, 방식 1이 안 될 때)</option></select></td></tr>
+<tr><td>그림 보내는 방식</td><td><select id="image"><option value="gsv0">방식 1 (GS v 0, 보통)</option><option value="escstar">방식 2 (ESC *, 방식 1이 안 될 때)</option><option value="text">방식 3 (글자로만, 약도 없음)</option></select></td></tr>
 <tr><td>자르기</td><td><select id="cut"><option value="full">완전히 자르기</option><option value="partial">조금 남기고 자르기</option><option value="none">자르지 않기</option></select></td></tr>
 </table>
 <div class="btns">
-<button class="main" id="test" type="button">시험 한 장 출력</button>
+<button class="main" id="test1" type="button">① 글자만 시험</button>
+<button class="main" id="test" type="button">② 그림 시험</button>
 <button id="save" type="button">이 값으로 저장</button>
 <a class="b" href="/">키오스크 화면으로</a>
 </div>
 <div id="msg"></div>
 <p class="small">· 글자가 한자처럼 깨지거나 종이가 끝없이 나오면: 속도가 프린터 메뉴와 같은지 보고, 흐름 제어를 바꿔 보세요.<br>
-· 맨 위 영어 한 줄만 나오고 그림이 안 나오면: 그림 보내는 방식을 '방식 2'로 바꿔 보세요.<br>
+· ①은 되는데 ②에서 깨진 글자가 계속 나오면: 프린터가 그 그림 명령을 모르는 거예요. 전원을 끄고 '방식 2', 그래도 안 되면 '방식 3(글자로만)'으로 바꿔 보세요.<br>
 · 아무것도 안 나오면: 포트를 바꿔 보세요(COM3·COM4·COM5). 윈도우 프린터 인쇄 대기열에 쌓인 문서가 있으면 지워 주세요.<br>
 · 프린터 메뉴에서 속도를 115200 으로 올릴 수 있으면, 여기 속도도 115200 으로 맞추면 훨씬 빨리 나와요.</p>
 <canvas id="cv"></canvas>
@@ -82,11 +83,19 @@ function pack(c){
 $('#test').onclick=async()=>{
  const v=val();if($('#mode').value!=='serial'){msg('윈도우 인쇄 창으로 시험해요.');setTimeout(()=>print(),200);return}
  const sc=v.quality==='fine'?1:v.quality==='fast'?2:(v.baud>=57600?1:2),w=Math.floor(CFG.dots/sc/8)*8,c=draw(w);
+ const plain=v.image==='text'?'프린터 시험 출력 (방식 3: 글자로만)\n12번 창구로 가세요\n한글이 또렷하게 보이면 성공이에요':'';
  msg('보내는 중… (속도가 느리면 10~30초 걸려요)');$('#test').disabled=true;
- try{const r=await (await fetch('/print',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({w,h:c.height,scale:sc,bits:pack(c),text:`TEST ${v.port} ${v.baud} ${v.flow} ${v.image}`,try:v})})).json();
+ try{const r=await (await fetch('/print',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({w,h:c.height,scale:sc,bits:pack(c),plain,text:`TEST ${v.port} ${v.baud} ${v.flow} ${v.image}`,try:v})})).json();
   r.ok?msg(`보냈어요 ✓ (${r.seconds.toFixed(1)}초)\n잘 나왔으면 '이 값으로 저장'을 눌러 주세요.`,true):msg('출력 실패: '+(r.error||'')+(r.sent?`\n(${r.sent}바이트는 보냈어요)`:''),false);
  }catch(e){msg('중계 프로그램에 연결하지 못했어요',false)}
  $('#test').disabled=false;ports();
+};
+$('#test1').onclick=async()=>{
+ const v=val();msg('보내는 중…');$('#test1').disabled=true;
+ try{const r=await (await fetch('/print',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({textOnly:true,text:`TEST ${v.port} ${v.baud} ${v.flow}\n한글 시험: 가나다 복지 안내`,try:v})})).json();
+  r.ok?msg('보냈어요 ✓ 영어 한 줄과 한글 한 줄이 나왔나요?\n· 둘 다 잘 나옴 → ② 그림 시험\n· 아무것도 안 나옴/깨짐 → 속도·흐름 제어·포트를 바꿔 다시 ①',true):msg('출력 실패: '+(r.error||''),false);
+ }catch(e){msg('중계 프로그램에 연결하지 못했어요',false)}
+ $('#test1').disabled=false;ports();
 };
 $('#save').onclick=async()=>{
  const v=val();const body={printer:$('#mode').value,printer_port:v.port,printer_baud:String(v.baud),printer_flow:v.flow,printer_quality:v.quality,printer_image:v.image,printer_cut:v.cut};

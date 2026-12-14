@@ -14,6 +14,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
 	_ "embed"
 	"encoding/base64"
 	"encoding/json"
@@ -28,18 +29,21 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"golang.org/x/text/encoding/korean"
 )
 
 type PrinterCfg struct {
-	Mode    string // serial | browser
-	Port    string // COM5
-	Baud    int    // 19200
-	Flow    string // rtscts | none | xonxoff | dsrdtr
-	Quality string // auto | fine | fast
-	Image   string // gsv0 | escstar
-	Cut     string // full | partial | none
-	FeedMM  int    // 자르기 전에 밀어 올릴 길이(mm)
-	Dots    int    // 한 줄 점 수 (80mm 용지 = 576)
+	Mode     string // serial | browser
+	Port     string // COM5
+	Baud     int    // 19200
+	Flow     string // rtscts | none | xonxoff | dsrdtr
+	Quality  string // auto | fine | fast
+	Image    string // gsv0 | escstar | text(프린터 한글 글꼴로 글자만, 약도 없음)
+	Fallback bool   // 직접 출력이 실패하면 윈도우 인쇄 창으로 넘길지 (기본 아니오: 드라이버 무한 출력 방지)
+	Cut      string // full | partial | none
+	FeedMM   int    // 자르기 전에 밀어 올릴 길이(mm)
+	Dots     int    // 한 줄 점 수 (80mm 용지 = 576)
 }
 
 func defaultPrinter() PrinterCfg {
@@ -50,7 +54,7 @@ var (
 	pModes  = []string{"serial", "browser"}
 	pFlows  = []string{"rtscts", "none", "xonxoff", "dsrdtr"}
 	pQuals  = []string{"auto", "fine", "fast"}
-	pImages = []string{"gsv0", "escstar"}
+	pImages = []string{"gsv0", "escstar", "text"}
 	pCuts   = []string{"full", "partial", "none"}
 	pBauds  = []int{9600, 19200, 38400, 57600, 115200}
 	rePort  = regexp.MustCompile(`^(?i)COM[0-9]{1,3}$|^/dev/[A-Za-z0-9._/-]+$`)
@@ -109,6 +113,8 @@ func parsePrinterKey(p *PrinterCfg, k, v string) {
 		if oneOf(lv, pCuts) {
 			p.Cut = lv
 		}
+	case "printer_fallback":
+		p.Fallback = !isNo(v) && lv != ""
 	case "printer_feed_mm":
 		if n, err := strconv.Atoi(lv); err == nil && n >= 0 && n <= 80 {
 			p.FeedMM = n
@@ -164,15 +170,40 @@ func feedDots(buf *bytes.Buffer, n int) {
 	}
 }
 
+// 글자를 프린터 한글(2바이트, 완성형 EUC-KR) 코드로. 못 바꾸는 글자는 ?
+func euckr(t string) []byte {
+	var out []byte
+	enc := korean.EUCKR.NewEncoder()
+	for _, c := range t {
+		switch {
+		case c == '\n':
+			out = append(out, '\n')
+		case c < 0x20 || c == 0x7F:
+		case c < 0x80:
+			out = append(out, byte(c))
+		default:
+			b, err := enc.Bytes([]byte(string(c)))
+			if err != nil || len(b) != 2 {
+				b = []byte{'?'}
+			}
+			out = append(out, b...)
+		}
+	}
+	return out
+}
+
 func buildJob(p PrinterCfg, r raster, text string) []byte {
 	var buf bytes.Buffer
 	buf.Write([]byte{0x1B, 0x40}) // ESC @ 초기화
 	if text != "" {
-		buf.WriteString(text + "\n")
+		buf.Write(euckr(text))
+		buf.WriteString("\n")
 	}
-	if p.Image == "escstar" {
+	switch {
+	case p.Image == "text" || r.h == 0:
+	case p.Image == "escstar":
 		writeEscStar(&buf, r)
-	} else {
+	default:
 		writeGSv0(&buf, r)
 	}
 	feedDots(&buf, p.FeedMM*8)
@@ -277,6 +308,11 @@ func upscale2(r raster) raster {
 // ---------------------------------------------------------------- 보내기
 
 var printMu sync.Mutex
+var (
+	lastMu  sync.Mutex
+	lastJob [32]byte
+	lastAt  time.Time
+)
 
 type portInfo struct {
 	Opened bool   `json:"opened"`
@@ -319,7 +355,7 @@ func handlePrint(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodGet {
-		writeJSON(w, 200, map[string]any{"mode": p.Mode, "width": p.Dots / p.scale(), "scale": p.scale(), "port": p.Port, "baud": p.Baud, "flow": p.Flow})
+		writeJSON(w, 200, map[string]any{"fallback": p.Fallback, "image": p.Image, "mode": p.Mode, "width": p.Dots / p.scale(), "scale": p.scale(), "port": p.Port, "baud": p.Baud, "flow": p.Flow})
 		return
 	}
 	if r.Method != http.MethodPost {
@@ -329,7 +365,9 @@ func handlePrint(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		W, H, Scale int
 		Bits        string
-		Text        string
+		Text        string // 시험용 글자 한 줄
+		Plain       string // 안내지 글자 (printer_image = text 일 때만 씀)
+		TextOnly    bool   // 시험 1단계: 글자만
 		// 시험 화면에서만: settings.ini 대신 이 값으로 한 번 출력
 		Try *struct {
 			Port, Flow, Quality, Image, Cut string
@@ -358,17 +396,39 @@ func handlePrint(w http.ResponseWriter, r *http.Request) {
 	if in.Scale != 2 {
 		in.Scale = 1
 	}
-	if err != nil || in.W <= 0 || in.W%8 != 0 || in.W*in.Scale > p.Dots || in.H <= 0 || in.H > 6000 || len(bits) != in.W/8*in.H {
+	if in.TextOnly || p.Image == "text" {
+		in.W, in.H, bits, err = 8, 0, nil, nil
+	} else if err != nil || in.W <= 0 || in.W%8 != 0 || in.W*in.Scale > p.Dots || in.H <= 0 || in.H > 6000 || len(bits) != in.W/8*in.H {
 		writeJSON(w, 400, map[string]any{"ok": false, "sent": 0, "error": "그림 크기가 맞지 않아요"})
 		return
 	}
-	text := ""
-	for _, c := range in.Text { // 시험용 영문 한 줄만 (한글은 그림으로)
-		if c >= 0x20 && c < 0x7F && len(text) < 120 {
-			text += string(c)
-		}
+	text := []rune(in.Text)
+	if len(text) > 200 {
+		text = text[:200]
 	}
-	job := buildJob(p, raster{w: in.W, h: in.H, scale: in.Scale, bits: bits}, text)
+	t := string(text)
+	if p.Image == "text" && !in.TextOnly {
+		pl := []rune(in.Plain)
+		if len(pl) > 3000 {
+			pl = pl[:3000]
+		}
+		if strings.TrimSpace(string(pl)) == "" {
+			writeJSON(w, 400, map[string]any{"ok": false, "sent": 0, "error": "안내지 글자가 비어 있어요"})
+			return
+		}
+		t = strings.TrimSpace(t + "\n" + string(pl))
+	}
+	job := buildJob(p, raster{w: in.W, h: in.H, scale: in.Scale, bits: bits}, t)
+	// 같은 내용을 15초 안에 또 보내면 무시 (두 번 누름·재전송으로 여러 장 나오는 것 막기)
+	sum := sha256.Sum256(job)
+	lastMu.Lock()
+	dup := sum == lastJob && time.Since(lastAt) < 15*time.Second
+	lastMu.Unlock()
+	if dup {
+		log.Printf("같은 안내지를 15초 안에 또 보내려 해서 건너뜀")
+		writeJSON(w, 200, map[string]any{"ok": true, "sent": 0, "skipped": true})
+		return
+	}
 	start := time.Now()
 	sent, err := sendJob(p, job)
 	if err != nil {
@@ -377,6 +437,9 @@ func handlePrint(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"ok": false, "sent": sent, "error": msg})
 		return
 	}
+	lastMu.Lock()
+	lastJob, lastAt = sum, time.Now()
+	lastMu.Unlock()
 	// 안내지 내용은 남기지 않음. 크기·시간만.
 	log.Printf("영수증 출력 (%s %dbps %s %s, %d바이트, %.1f초)", p.Port, p.Baud, p.Flow, p.Image, len(job), time.Since(start).Seconds())
 	writeJSON(w, 200, map[string]any{"ok": true, "sent": sent, "seconds": time.Since(start).Seconds()})
